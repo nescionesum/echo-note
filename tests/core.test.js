@@ -99,7 +99,7 @@ la.la = 'No obvious LA dilation'; assert.ok(/Not obtained:.*LAVI/.test(C.buildNo
 console.log('LA tests passed');
 
 // Valves: MAC, AR auto by PHT, AS auto grade and DI
-const vv = C.newStudy(); vv.mac = true; vv.ar = 'Moderate AR'; vv.tr = 'Torrential TR';
+const vv = C.newStudy(); vv.mac = true; vv.ar = 'Moderate AR'; vv.tr = 'Torrential TR'; vv.as = 'AS present';
 Object.assign(vv.v, { arPHT: 150, avVmax: 3.2, avMeanPG: 42, lvotVTI: 20, avVTI: 100, tvE: 110 });
 note = C.buildNote(vv);
 assert.ok(/Mitral annular calcification present\./.test(note), 'MAC');
@@ -110,3 +110,7 @@ const v2 = C.newStudy(); v2.v.avVmax = 2.0; assert.strictEqual(C.autos(v2, C.com
 v2.v = { avMeanPG: 10 }; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'No more than mild AS');
 v2.v = { avVmax: 2.8, avMeanPG: 15 }; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'Mild AS');
 console.log('valve tests passed');
+const v3 = C.newStudy(); v3.v.avVmax = 4.2;
+assert.ok(!/Severe AS/.test(C.buildNote(v3)), 'AS grade hidden unless AS present');
+v3.as = 'AS present'; assert.ok(/AS present\. Vpeak 4\.20 m\/s \(Severe AS\)/.test(C.buildNote(v3)), 'AS grade shown');
+console.log('AS print tests passed');

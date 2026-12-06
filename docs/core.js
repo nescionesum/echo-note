@@ -622,7 +622,7 @@
     if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
     if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
     if (d.avDI != null) as += ` DI ${fmt(d.avDI, 2)}`;
-    if (P('asCat')) as += ` (${P('asCat')})`;
+    if (s.as === 'AS present' && P('asCat')) as += ` (${P('asCat')})`;
     o.push(I2 + as);
     // Tricuspid
     o.push(I + 'Tricuspid Valve:');
