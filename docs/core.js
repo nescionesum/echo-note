@@ -193,6 +193,7 @@
       resident: true, eduImages: true,
       quality: '', difficult: [], difficultOther: '', views: ['Apical', 'PS', 'SX', 'IVC'], purpose: true, sex: '',
       effusion: 'None', effSize: '', effQuality: '', effLocation: '', effLocationText: '',
+      tamponade: 'No', tampFor: [], tampAgainst: [],
       lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
       rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
@@ -214,6 +215,11 @@
     effSize: ['trivial (seen only in systole)', 'small (<10mm)', 'moderate (10-20mm)', 'large (>20mm)', 'very large (>25mm)'],
     effQuality: ['simple', 'loculated', 'hypoechoic', 'hyperechoic'],
     effLocation: ['local', 'global', 'Dependent on RV / hepatic border'],
+    tamponade: ['No', 'Yes'],
+    tampFor: ['Swinging heart', 'RAsC (RA systolic collapse > 1/3 of cycle)', 'RVdC (RV diastolic collapse)', 'LA collapse',
+      'Plethoric IVC (> 2.1 cm, < 50% collapse)', 'MV E respiratory variation > 25%', 'TV E respiratory variation > 40%',
+      'Respiratory septal shift', 'HV expiratory diastolic flow reversal'],
+    tampAgainst: ['No RA/RV collapse', 'IVC collapse > 50%', 'No significant inflow respiratory variation'],
     lvFunction: ['Hyperdynamic (EF >70%)', 'Normal (EF 55-70%)', 'Low-Normal (EF 50-54%)', 'Reduced (EF 30-49%)', 'Severely Reduced (EF <30%)'],
     vtiCat: ['Normal', 'Low'],
     svrCat: ['<700 = Low SVR = Distributive Shock', '700-1500 = SVR within normal range', '>1500 = High SVR = Hypovolemia, Vasopressor use, Vasodilator needed'],
@@ -513,6 +519,11 @@
     return implied || '';
   }
 
+  // Tamponade findings as in-line descriptors: text before ' (', first letter lowered unless an abbreviation
+  function tampList(arr) {
+    return (arr || []).map(x => x.replace(/\s*\(.*$/, '')).map(x => /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x).join(', ');
+  }
+
   function buildNote(s) {
     const d = compute(s); const a = autos(s, d); const P = k => pick(s, a, k);
     const o = []; const I = '    '; const I2 = '        ';
@@ -536,6 +547,10 @@
       push(s.effQuality, I2 + 'Quality of effusion: ' + s.effQuality);
       const loc = [s.effLocation, (s.effLocationText || '').trim()].filter(Boolean).join('; ');
       push(loc, I2 + 'Location of effusion: ' + loc);
+      const tf = tampList(s.tampFor), ta = tampList(s.tampAgainst);
+      const yes = s.tamponade === 'Yes';
+      o.push(I2 + 'Suggestive of tamponade: ' + (yes ? 'Yes' : 'No') + (tf ? (yes ? ` (${tf})` : `. Isolated findings: ${tf}`) : ''));
+      push(ta, I2 + 'Findings against tamponade: ' + ta);
     } else o.push(I + 'There was no obvious pericardial effusion.');
 
     // LV
@@ -660,9 +675,14 @@
     }
     o.push(s.sliding === 'Present bilaterally' ? '- There was no obvious anterior pneumothorax' :
       `- Lung sliding ${s.sliding.toLowerCase()}; evaluate for pneumothorax`);
-    const bigEff = s.effusion === 'Present' && /large/.test(s.effSize || '');
     if (s.effusion !== 'Present') o.push('- There was no large pericardial effusion');
-    else o.push(`- There was a ${s.effSize ? s.effSize.replace(/\s*\(.*\)/, '') : ''} pericardial effusion`.replace(/\s+/g, ' ') + (bigEff ? '' : ''));
+    else {
+      const tf = tampList(s.tampFor), ta = tampList(s.tampAgainst);
+      const yes = s.tamponade === 'Yes';
+      let t = tf ? `findings suggestive of pericardial tamponade include: ${tf}` : yes ? 'suggestive of pericardial tamponade' : 'no findings suggestive of pericardial tamponade';
+      if (ta) t += `; findings against: ${ta}`;
+      o.push(`- There was a ${s.effSize ? s.effSize.replace(/\s*\(.*\)/, '') : ''} pericardial effusion`.replace(/\s+/g, ' ') + ` (${t})`);
+    }
     if (s.extra && s.extra.trim()) o.push('- ' + s.extra.trim());
     return o.join('\n');
   }

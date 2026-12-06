@@ -34,7 +34,12 @@
       { t: 'ssel', k: 'effSize', opts: O.effSize, label: 'Size', when: s => s.effusion === 'Present' },
       { t: 'ssel', k: 'effQuality', opts: O.effQuality, label: 'Quality', when: s => s.effusion === 'Present' },
       { t: 'ssel', k: 'effLocation', opts: O.effLocation, label: 'Location', when: s => s.effusion === 'Present' },
-      { t: 'txt', k: 'effLocationText', label: 'Location (free text)', when: s => s.effusion === 'Present' }
+      { t: 'txt', k: 'effLocationText', label: 'Location (free text)', when: s => s.effusion === 'Present' },
+      { t: 'ssel', k: 'tamponade', opts: O.tamponade, label: 'Suggestive of tamponade', noBlank: true, when: s => s.effusion === 'Present' },
+      { t: 'multi', k: 'tampFor', opts: O.tampFor, label: 'Supports tamponade', when: s => s.effusion === 'Present',
+        hint: 'RAsC is early and sensitive; specificity rises when collapse lasts > 1/3 of the cycle. RVdC is less sensitive, more specific. Plethoric IVC is ~97% sensitive, poorly specific; a collapsing IVC argues strongly against tamponade. Inflow variation: MV E > 25-30%, TV E > 40-60%. Clinical diagnosis; echo findings support it.' },
+      { t: 'multi', k: 'tampAgainst', opts: O.tampAgainst, label: 'Against tamponade', when: s => s.effusion === 'Present' },
+      { t: 'calc', k: 'tamp', when: s => s.effusion === 'Present' }
     ] },
     { title: 'LV', items: [
       { t: 'ssel', k: 'lvFunction', opts: O.lvFunction, label: 'Function (gross)' },
@@ -212,7 +217,8 @@
           box.appendChild(el('label', null, [i, document.createTextNode(o)]));
           return i;
         });
-        return { el: row(it.label, box), update() { inputs.forEach(i => { i.checked = (S[it.k] || []).indexOf(i.value) >= 0; }); } };
+        const r = row(it.label, box);
+        return { el: r, update() { inputs.forEach(i => { i.checked = (S[it.k] || []).indexOf(i.value) >= 0; }); r.classList.toggle('hide', !!(it.when && !it.when(S))); } };
       }
       case 'chk': {
         const i = el('input', { type: 'checkbox' });
@@ -223,7 +229,8 @@
         const i = el(it.t === 'area' ? 'textarea' : 'input', it.t === 'area' ? { rows: '3' } : { type: 'text' });
         if (it.t === 'area') i.style.width = '100%';
         i.addEventListener('input', () => { S[it.k] = i.value; changed(false); });
-        return { el: row(it.label, i, it.t === 'area'), update(full) { if (full || document.activeElement !== i) i.value = S[it.k] || ''; } };
+        const r = row(it.label, i, it.t === 'area');
+        return { el: r, update(full) { if (full || document.activeElement !== i) i.value = S[it.k] || ''; r.classList.toggle('hide', !!(it.when && !it.when(S))); } };
       }
       case 'laChk': { // mirrors S.la: checked = 'LA dilated'
         const i = el('input', { type: 'checkbox' });
@@ -232,7 +239,8 @@
       }
       case 'calc': {
         const p = el('div', { cls: 'calc' });
-        return { el: row(null, p, true), update(full, ctx) { p.textContent = calcText(it.k, ctx); } };
+        const r = row(null, p, true);
+        return { el: r, update(full, ctx) { p.textContent = calcText(it.k, ctx); r.classList.toggle('hide', !!(it.when && !it.when(S))); } };
       }
     }
     return null;
@@ -249,6 +257,8 @@
       if (d.ivcWhy) p.push('Basis: ' + d.ivcWhy);
       return p.join('; ');
     }
+    if (k === 'tamp') return d.ivcMax == null ? 'IVC section: no IVC measurement' :
+      `IVC section: max ${f(d.ivcMax, 1)} cm, collapse ${f(d.ivcCI, 0)}%` + (d.ivcMax > 2.1 && d.ivcCI != null && d.ivcCI < 50 ? ' (plethoric)' : '');
     if (k === 'ivc') return `Collapsibility ${f(d.ivcCI, 0)}%, RAP est ${d.rap == null ? '-' : d.rap} mmHg`;
     if (k === 'tr') return `TR PG ${f(d.trGrad, 0)} mmHg, sPAP ${f(d.spap, 0)} mmHg`;
     if (k === 'as') return `DI ${f(d.avDI, 2)}` + (d.avDIcalc ? ' (LVOT VTI / AV VTI)' : d.avDI == null && d.avVTI != null && !d.lvotVTI ? ' (enter LVOT VTI)' : '');

@@ -114,3 +114,15 @@ const v3 = C.newStudy(); v3.v.avVmax = 4.2;
 assert.ok(!/Severe AS/.test(C.buildNote(v3)), 'AS grade hidden unless AS present');
 v3.as = 'AS present'; assert.ok(/AS present\. Vpeak 4\.20 m\/s \(Severe AS\)/.test(C.buildNote(v3)), 'AS grade shown');
 console.log('AS print tests passed');
+
+// Pericardial tamponade descriptors
+const tp = C.newStudy(); tp.effusion = 'Present'; tp.effSize = 'moderate (10-20mm)';
+note = C.buildNote(tp);
+assert.ok(/Suggestive of tamponade: No$/m.test(note), 'tamponade default No');
+assert.ok(/- There was a moderate pericardial effusion \(no findings suggestive of pericardial tamponade\)/.test(note));
+tp.tamponade = 'Yes'; tp.tampFor = [C.OPT.tampFor[0], C.OPT.tampFor[2], C.OPT.tampFor[1]];
+note = C.buildNote(tp);
+assert.ok(/- There was a moderate pericardial effusion \(findings suggestive of pericardial tamponade include: swinging heart, RVdC, RAsC\)/.test(note), note);
+assert.ok(/Suggestive of tamponade: Yes \(swinging heart, RVdC, RAsC\)/.test(note));
+assert.ok(!/tamponade/.test(C.buildNote(C.newStudy())), 'no effusion: no tamponade text');
+console.log('tamponade tests passed');
