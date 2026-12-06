@@ -276,6 +276,10 @@
     if (s.sel.ivcCat) ivcSel = s.sel.ivcCat in IVC_LEGACY ? IVC_LEGACY[s.sel.ivcCat] : OPT.ivcCat.indexOf(s.sel.ivcCat);
     d.ivcIdx = ivcSel == null || ivcSel < 0 ? null : ivcSel;
     d.rap = d.ivcIdx == null ? null : RAP_OF_IVC[d.ivcIdx];
+    // LA size for diastology: measured LAVI, else visual 'LA dilated' (> 34) counts as positive only
+    if (d.lavi != null) { d.laBig = d.lavi > 34; d.laTxt = `LAVI ${fmt(d.lavi, 0)}`; }
+    else if (s.la === 'LA dilated') { d.laBig = true; d.laTxt = 'LAVI visually > 34'; }
+    else d.laBig = null;
     // MAP from SBP/DBP when not entered directly
     if (d.map == null && d.sbp != null && d.dbp != null) { d.map = (d.sbp + 2 * d.dbp) / 3; d.mapCalc = true; }
     // SVR
@@ -371,10 +375,10 @@
       crit.push({ name: parts.join(', '), pos });
     }
     if (d.trV != null) crit.push({ name: `TR ${fmt(d.trV, 1)} m/s (positive if >2.8)`, pos: d.trV > 2.8 });
-    if (d.lavi != null) crit.push({ name: `LAVI ${fmt(d.lavi, 0)} (positive if >34)`, pos: d.lavi > 34 });
+    if (d.laBig != null) crit.push({ name: `${d.laTxt} (positive if >34)`, pos: d.laBig });
     const missing = [];
     if (!ee) missing.push("E/e'"); if (d.ePrimeSep == null && d.ePrimeLat == null) missing.push("e'");
-    if (d.trV == null) missing.push('TR velocity'); if (d.lavi == null) missing.push('LAVI');
+    if (d.trV == null) missing.push('TR velocity'); if (d.laBig == null) missing.push('LAVI');
 
     let alg1 = null;
     if (!s.myoDisease && crit.length) {
@@ -405,7 +409,7 @@
     const c = [];
     if (ee) c.push({ n: `E/e' ${ee.site} ${fmt(ee.v)}`, p: ee.v > ee.cut });
     if (d.trV != null) c.push({ n: `TR ${fmt(d.trV, 1)} m/s`, p: d.trV > 2.8 });
-    if (d.lavi != null) c.push({ n: `LAVI ${fmt(d.lavi, 0)}`, p: d.lavi > 34 });
+    if (d.laBig != null) c.push({ n: d.laTxt, p: d.laBig });
     const pos = c.filter(x => x.p).length, neg = c.length - pos;
     const desc = `E/A ${fmt(EA, 2)}, E ${fmt(E, 0)} cm/s; ` + (c.length ? c.map(x => x.n + (x.p ? ' (+)' : ' (-)')).join(', ') : 'no LAP criteria available');
     let grade;
@@ -444,7 +448,7 @@
     const sup = [];
     if (d.pvSD != null) sup.push({ t: `PV S/D ${fmt(d.pvSD, 2)} (<=0.67)`, v: d.pvSD <= 0.67 });
     if (d.lars != null) sup.push({ t: `LARS ${fmt(d.lars, 0)}% (<=18)`, v: d.lars <= 18 });
-    if (d.lavi != null) sup.push({ t: `LAVI ${fmt(d.lavi, 0)} (>34)`, v: d.lavi > 34 });
+    if (d.laBig != null) sup.push({ t: `${d.laTxt} (>34)`, v: d.laBig });
     if (d.ivrt != null) sup.push({ t: `IVRT ${fmt(d.ivrt, 0)} ms (<=70)`, v: d.ivrt <= 70 });
 
     const EA = d.mvEA;
@@ -613,7 +617,7 @@
     }
     // LA / RA
     o.push(I + 'LA');
-    o.push(I2 + s.la + '.' + (d.lavi != null ? ` LAVI ${val('lavi')} mL/m2` : ''));
+    o.push(I2 + s.la + '.' + (d.lavi != null ? ` LAVI ${val('lavi')} mL/m2` : s.la === 'LA dilated' ? ' LAVI visually > 34 mL/m2' : ''));
     o.push(I + 'RA');
     o.push(I2 + s.ra + '.');
 

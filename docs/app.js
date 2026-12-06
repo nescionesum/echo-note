@@ -51,7 +51,7 @@
       num('mvE'), num('mvA'), num('mvEA'), num('ePrimeLat'), num('ePrimeSep'),
       num('EeLat'), num('EeSep'), num('EeAvg'),
       { t: 'chk', k: 'myoDisease', label: 'Reduced EF, RWMA or concentric LVH (2016: skip Algorithm #1)' },
-      num('lavi'), num('lars'), num('pvSD'), num('ivrt'),
+      num('lavi'), { t: 'laChk', label: 'LAVI > 34 mL/m2 (visual; same as LA dilated in Atria)' }, num('lars'), num('pvSD'), num('ivrt'),
       { t: 'calc', k: 'dia' },
       { t: 'gradeSel', k: 'grade', label: 'Grade' }
     ] },
@@ -104,6 +104,7 @@
     ] },
     { title: 'Atria', items: [
       { t: 'ssel', k: 'la', opts: O.la, label: 'LA', noBlank: true },
+      { t: 'laChk', label: 'LAVI > 34 mL/m2 (visual)' },
       { t: 'ssel', k: 'ra', opts: O.ra, label: 'RA', noBlank: true }
     ] },
     { title: 'Summary', items: [
@@ -219,6 +220,11 @@
         if (it.t === 'area') i.style.width = '100%';
         i.addEventListener('input', () => { S[it.k] = i.value; changed(false); });
         return { el: row(it.label, i, it.t === 'area'), update(full) { if (full || document.activeElement !== i) i.value = S[it.k] || ''; } };
+      }
+      case 'laChk': { // mirrors S.la: checked = 'LA dilated'
+        const i = el('input', { type: 'checkbox' });
+        i.addEventListener('change', () => { S.la = i.checked ? 'LA dilated' : 'No obvious LA dilation'; changed(true); });
+        return { el: row(null, el('label', { cls: 'chips' }, [el('label', null, [i, document.createTextNode(it.label)])]), true), update() { i.checked = S.la === 'LA dilated'; } };
       }
       case 'calc': {
         const p = el('div', { cls: 'calc' });
@@ -379,17 +385,19 @@
     for (const id in cfgMap) CFG[cfgMap[id]] = document.getElementById(id).value.trim();
     save(LS_CFG, CFG); toast('Settings saved on this device');
   });
-  document.getElementById('btnNew').addEventListener('click', () => {
+  function newStudyClick() {
     if (!confirmNew()) return;
     const keepGuideline = S.guideline;
     S = C.newStudy(); S.guideline = keepGuideline; unmatchedAll = []; showUnmatched([]);
     changed(true); toast('New study');
-  });
+  }
+  document.getElementById('btnNew').addEventListener('click', newStudyClick);
+  document.getElementById('btnClear').addEventListener('click', newStudyClick);
   let armed = 0;
   function confirmNew() { // two taps instead of confirm(); dialogs are unreliable in WebView
     const now = Date.now();
     if (now - armed < 3000) { armed = 0; return true; }
-    armed = now; toast('Tap "New study" again to clear'); return false;
+    armed = now; toast('Tap again to clear'); return false;
   }
 
   build();

@@ -30,6 +30,7 @@ Turns photos of the GE Venue measurement report into a POCUS cardiac/IVC/lung no
 | RV free wall | <= 5 mm normal, 5-10 mm acute, > 10 mm chronic |
 | IVC / RAP (ASE 2025 right heart, Fig 3) | Sniff: <= 2.1 cm and >= 50% collapse = 3; > 2.1 cm and < 50% = 15 (20 if > 2.5 cm with dilated hepatic veins and spontaneous contrast/reflux checked); otherwise indeterminate. Quiet respiration: 20% cut-off; <= 2.1 cm: >= 20% = 3, < 20% = 8; > 2.1 cm: >= 20% = 8, < 20% = 15. Positive pressure ventilation: collapse ignored, treated as indeterminate. Small/collapsed (< 3) is manual |
 | Indeterminate RAP | Secondary indices: tricuspid E/e' > 6, hepatic vein S/D < 1, restrictive RV filling, IAS bulging into LA, RA dilated. Any present = 15; TV E/e' and HV S/D both measured and normal with none present = 3; otherwise 8. Basis printed in the note when auto |
+| LAVI | Measured LAVI > 34 positive. Without a measurement, the "LAVI > 34 (visual)" checkbox (mirrors LA dilated in Atria) counts as positive; not dilated counts as not obtained |
 | MS by mean PG (EAE/ASE) | < 5 mmHg mild, 5-10 moderate, > 10 severe |
 | MAP | Entered directly, or (SBP + 2 x DBP) / 3 when left blank and SBP/DBP entered |
 | SVR | 80 x (MAP - CVP) / CO; CVP defaults to RAP estimate; < 700 low, > 1500 high |
@@ -44,6 +45,7 @@ Turns photos of the GE Venue measurement report into a POCUS cardiac/IVC/lung no
 - MAPSE and MR ratio reference text shows in the form only. The note carries the value and its category, e.g. `MAPSE 5 mm (Reduced)`, `No obvious MR. VTImitral/VTIlvot 1.50`. TAPSE, RV S', AS and tricuspid E-wave lines still include their cutoffs.
 - Regurgitation (mitral, aortic, tricuspid, pulmonic) defaults to "Not evaluated", which is left out of the note. Any other selection prints as chosen.
 - A measurement that requires a jet overrides "Not evaluated": TR Vmax or TR max PG prints `Tricuspid regurgitation: present.`; AR PHT prints `Aortic regurgitation: present.` An explicit dropdown choice always wins.
+- Clear (top bar) and New study (Settings) both reset the study; tap twice to confirm.
 - The Pulmonic Valve heading is printed only when PR is evaluated or RVOT VTI is entered.
 
 Tests: `node tests/core.test.js`

@@ -90,3 +90,10 @@ assert.ok(/Mean PG 3\.0 mmHg \(mild MS if present\)/.test(msg(3)));
 assert.ok(/Mean PG 5\.0 mmHg \(moderate MS\)/.test(msg(5)));
 assert.ok(/Mean PG 12\.0 mmHg \(severe MS\)/.test(msg(12)));
 console.log('IVC and MS tests passed');
+
+// Visual LA dilation counts as LAVI > 34 when no LAVI measured
+const la = C.newStudy(); la.la = 'LA dilated'; Object.assign(la.v, { mvE: 70, mvA: 60, ePrimeSep: 9, ePrimeLat: 12, trVmax: 2.5 });
+assert.ok(/LAVI visually > 34 \(positive if >34\)/.test(C.buildNote(la)), 'visual LA in 2016');
+assert.ok(/LA dilated\. LAVI visually > 34 mL\/m2/.test(C.buildNote(la)), 'LA line');
+la.la = 'No obvious LA dilation'; assert.ok(/Not obtained:.*LAVI/.test(C.buildNote(la)), 'not dilated = not obtained');
+console.log('LA tests passed');
