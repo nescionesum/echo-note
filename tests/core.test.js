@@ -21,6 +21,9 @@ assert.ok(Math.abs(d.co - 6.28) < 0.01, 'CO');
 assert.strictEqual(d.rap, 15, 'RAP plump IVC');
 assert.strictEqual(d.spap, 51, 'sPAP');
 assert.ok(Math.abs(d.svr - 80 * 50 / d.co) < 0.01, 'SVR');
+assert.strictEqual(d.minDist, 20, 'minute distance');
+const md = C.newStudy(); Object.assign(md.v, { lvotVTI: 18, hr: 80 });
+assert.ok(Math.abs(C.compute(md).minDist - 14.4) < 1e-9, 'minute distance without LVOT diameter');
 
 // 2016 grading: E/A >= 2 -> grade 3
 const g = C.newStudy(); g.myoDisease = true; Object.assign(g.v, { mvE: 100, mvA: 40 });
