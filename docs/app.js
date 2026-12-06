@@ -82,6 +82,7 @@
     ] },
     { title: 'Mitral Valve', items: [
       num('mvDecT'),
+      { t: 'chk', k: 'mac', label: 'Mitral annular calcification present' },
       { t: 'ssel', k: 'mr', opts: O.mr, label: 'Regurgitation', noBlank: true },
       num('mvVTI', 'VTImitral/VTIlvot > 1.4 = severe MR.'), { t: 'calc', k: 'mr' },
       { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, num('mvPHT'),
@@ -89,9 +90,12 @@
       sel('msCat', O.msCat, 'MS by mean PG', true)
     ] },
     { title: 'Aortic Valve', items: [
-      { t: 'ssel', k: 'ar', opts: O.ar, label: 'Regurgitation', noBlank: true }, num('arPHT'),
+      { t: 'ssel', k: 'ar', opts: O.ar, label: 'Regurgitation', noBlank: true },
+      num('arPHT', 'AR by PHT: > 500 ms mild, 200-500 ms moderate, < 200 ms severe.'),
+      sel('arCat', O.arCat, 'AR by PHT', true),
       { t: 'ssel', k: 'as', opts: O.as, label: 'Stenosis', noBlank: true },
-      num('avVmax', 'Severe AS: Vpeak > 4 m/s or mean PG > 40 mmHg.'), num('avMeanPG')
+      num('avVmax'), num('avMeanPG'), num('avVTI'), num('avDI'), { t: 'calc', k: 'as' },
+      Object.assign(sel('asCat', O.asCat, 'AS severity', true), { hint: 'ASE/EACVI 2017. Mild: Vpeak 2.6-2.9 m/s, mean PG < 20, DI > 0.50. Moderate: 3.0-3.9, 20-39, 0.25-0.50. Severe: >= 4.0, >= 40, < 0.25. Vpeak <= 2.5 = no significant AS. Auto uses the most severe parameter.' })
     ] },
     { title: 'Tricuspid Valve', items: [
       { t: 'ssel', k: 'tr', opts: O.tr, label: 'Regurgitation', noBlank: true },
@@ -247,6 +251,7 @@
     }
     if (k === 'ivc') return `Collapsibility ${f(d.ivcCI, 0)}%, RAP est ${d.rap == null ? '-' : d.rap} mmHg`;
     if (k === 'tr') return `TR PG ${f(d.trGrad, 0)} mmHg, sPAP ${f(d.spap, 0)} mmHg`;
+    if (k === 'as') return `DI ${f(d.avDI, 2)}` + (d.avDIcalc ? ' (LVOT VTI / AV VTI)' : d.avDI == null && d.avVTI != null && !d.lvotVTI ? ' (enter LVOT VTI)' : '');
     if (k === 'mr') return `VTImitral/VTIlvot ${f(d.mrRatio, 2)}` + (d.mvVTI != null && !d.lvotVTI ? ' (enter LVOT VTI)' : '');
     if (k === 'dia') return ctx.a._dia.lines.join(' ');
     return '';

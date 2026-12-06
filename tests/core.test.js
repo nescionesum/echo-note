@@ -97,3 +97,16 @@ assert.ok(/LAVI visually > 34 \(positive if >34\)/.test(C.buildNote(la)), 'visua
 assert.ok(/LA dilated\. LAVI visually > 34 mL\/m2/.test(C.buildNote(la)), 'LA line');
 la.la = 'No obvious LA dilation'; assert.ok(/Not obtained:.*LAVI/.test(C.buildNote(la)), 'not dilated = not obtained');
 console.log('LA tests passed');
+
+// Valves: MAC, AR auto by PHT, AS auto grade and DI
+const vv = C.newStudy(); vv.mac = true; vv.ar = 'Moderate AR'; vv.tr = 'Torrential TR';
+Object.assign(vv.v, { arPHT: 150, avVmax: 3.2, avMeanPG: 42, lvotVTI: 20, avVTI: 100, tvE: 110 });
+note = C.buildNote(vv);
+assert.ok(/Mitral annular calcification present\./.test(note), 'MAC');
+assert.ok(/Moderate AR\. PHT 150 ms \(severe AR\)/.test(note), 'AR PHT auto');
+assert.ok(/Vpeak 3\.20 m\/s Mean PG 42 mmHg DI 0\.20 \(Severe AS\)/.test(note), 'AS auto: most severe');
+assert.ok(/Torrential TR\./.test(note) && !/= severe/.test(note), 'TR torrential, no thresholds');
+const v2 = C.newStudy(); v2.v.avVmax = 2.0; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'No significant AS');
+v2.v = { avMeanPG: 10 }; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'No more than mild AS');
+v2.v = { avVmax: 2.8, avMeanPG: 15 }; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'Mild AS');
+console.log('valve tests passed');

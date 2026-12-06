@@ -50,6 +50,8 @@
     arPHT:     { label: 'AR PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^(ar|ai|av|ao)pht/] },
     avVmax:    { label: 'AV Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^avvmax/, /^aovmax/] },
     avMeanPG:  { label: 'AV mean PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^avmeanpg/, /^aomeanpg/] },
+    avVTI:     { label: 'AV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^avvti/, /^aovti/] },
+    avDI:      { label: 'Dimensionless index (blank = LVOT VTI / AV VTI)', unit: '', kind: 'raw', dp: 2, pats: [/^dvi/, /^di$/, /^dimensionless/] },
     lavi:      { label: 'LA vol index', unit: 'mL/m²', kind: 'raw', dp: 0, pats: [/^lavi/, /^la(vol|v)i/, /^lavol.*ind/] },
     lars:      { label: 'LA reservoir strain', unit: '%', kind: 'raw', dp: 0, pats: [/^lars/, /^lasr/, /^lastrain/] },
     pvSD:      { label: 'PV S/D', unit: '', kind: 'raw', dp: 2, pats: [/^pvs\/d/] },
@@ -194,7 +196,7 @@
       lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
       rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
-      mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
+      mac: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
       summary: '', extra: '',
       created: new Date().toISOString()
@@ -230,9 +232,11 @@
     spapCat: ['sPAP <= 40; no pulmonary hypertension by TR estimate', 'sPAP > 40; mild pulmonary hypertension', 'sPAP > 50; moderate pulmonary hypertension', 'sPAP > 60; severe pulmonary hypertension'],
     side: ['None', 'Right', 'Left', 'Bilateral'],
     sliding: ['Present bilaterally', 'Absent right', 'Absent left', 'Absent bilaterally'],
-    mr: [NE, 'No obvious MR', 'MR present'], ms: ['No obvious MS', 'MS present'],
-    ar: [NE, 'No obvious AR', 'AR present'], as: ['No obvious AS', 'AS present'],
-    tr: [NE, 'No obvious TR', 'TR present'],
+    mr: [NE, 'No obvious MR', 'MR present', 'Trace MR', 'Mild MR', 'Moderate MR', 'Severe MR'], ms: ['No obvious MS', 'MS present'],
+    ar: [NE, 'No obvious AR', 'AR present', 'Trace AR', 'Mild AR', 'Moderate AR', 'Severe AR'], as: ['No obvious AS', 'AS present'],
+    tr: [NE, 'No obvious TR', 'TR present', 'Trace TR', 'Mild TR', 'Moderate TR', 'Severe TR', 'Torrential TR'],
+    arCat: ['PHT > 500 ms: mild AR', 'PHT 200-500 ms: moderate AR', 'PHT < 200 ms: severe AR'],
+    asCat: ['No significant AS', 'Mild AS', 'Moderate AS', 'Severe AS', 'No more than mild AS'],
     pr: [NE, 'No obvious PR', 'PR present'],
     la: ['No obvious LA dilation', 'LA dilated'], ra: ['No obvious RA dilation', 'RA dilated'],
     effusion: ['None', 'Present']
@@ -292,6 +296,8 @@
     if (d.trGrad != null && d.rap != null) d.spap = d.trGrad + d.rap;
     // MR ratio
     if (d.mvVTI != null && d.lvotVTI) d.mrRatio = d.mvVTI / d.lvotVTI;
+    // AS dimensionless index: entered, else LVOT VTI / AV VTI
+    if (d.avDI == null && d.lvotVTI != null && d.avVTI) { d.avDI = d.lvotVTI / d.avVTI; d.avDIcalc = true; }
     return d;
   }
 
@@ -346,11 +352,29 @@
     if (d.rvWall != null) a.rvWallCat = d.rvWall <= 5 ? OPT.rvWallCat[0] : d.rvWall <= 10 ? OPT.rvWallCat[1] : OPT.rvWallCat[2];
     if (d.ivcAuto != null) a.ivcCat = OPT.ivcCat[d.ivcAuto];
     if (d.mvMeanPG != null) a.msCat = d.mvMeanPG > 10 ? OPT.msCat[2] : d.mvMeanPG >= 5 ? OPT.msCat[1] : OPT.msCat[0];
+    if (d.arPHT != null) a.arCat = d.arPHT < 200 ? OPT.arCat[2] : d.arPHT <= 500 ? OPT.arCat[1] : OPT.arCat[0];
+    const asIdx = asGrade(d);
+    if (asIdx != null) a.asCat = OPT.asCat[asIdx];
     if (d.spap != null) a.spapCat = d.spap > 60 ? OPT.spapCat[3] : d.spap > 50 ? OPT.spapCat[2] : d.spap > 40 ? OPT.spapCat[1] : OPT.spapCat[0];
     const dia = s.guideline === '2025' ? dia2025(s, d) : dia2016(s, d);
     a.grade = dia.grade;
     a._dia = dia;
     return a;
+  }
+  // AS grade (ASE/EACVI 2017), most severe available parameter. Index into OPT.asCat.
+  // Vpeak: <= 2.5 none, 2.6-2.9 mild, 3.0-3.9 moderate, >= 4 severe.
+  // Mean PG: < 20 mild or less, 20-39 moderate, >= 40 severe. DI: > 0.50 mild or less, 0.25-0.50 moderate, < 0.25 severe.
+  function asGrade(d) {
+    const g = [];
+    if (d.avMeanPG != null) g.push(d.avMeanPG >= 40 ? 3 : d.avMeanPG >= 20 ? 2 : 1);
+    if (d.avDI != null) g.push(d.avDI < 0.25 ? 3 : d.avDI <= 0.5 ? 2 : 1);
+    const other = g.length ? Math.max.apply(null, g) : null;
+    if (d.avVmax != null) {
+      const v = d.avVmax >= 4 ? 3 : d.avVmax >= 3 ? 2 : d.avVmax >= 2.6 ? 1 : 0;
+      return other != null && other > Math.max(v, 1) ? other : v;
+    }
+    if (other == null) return null;
+    return other === 1 ? 4 : other;
   }
   const pick = (s, a, k) => s.sel[k] || a[k] || '';
 
@@ -580,6 +604,7 @@
 
     // Mitral
     o.push(I + 'Mitral Valve:');
+    push(s.mac, I2 + 'Mitral annular calcification present.');
     push(d.mvDecT != null, I2 + `E-wave DecT ${val('mvDecT')} ms`);
     const mr = [regurg(s.mr)];
     if (d.mrRatio != null) mr.push(`VTImitral/VTIlvot ${fmt(d.mrRatio, 2)}`);
@@ -591,11 +616,13 @@
     // Aortic
     o.push(I + 'Aortic Valve:');
     const ar = [regurg(s.ar, d.arPHT != null && 'Aortic regurgitation: present.')];
-    if (d.arPHT != null) ar.push(`PHT ${val('arPHT')} ms`);
+    if (d.arPHT != null) ar.push(`PHT ${val('arPHT')} ms` + (P('arCat') ? ` (${P('arCat').replace(/^PHT [^:]*: /, '')})` : ''));
     push(ar.filter(Boolean).length, I2 + ar.filter(Boolean).join(' '));
     let as = s.as + '.';
     if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
     if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
+    if (d.avDI != null) as += ` DI ${fmt(d.avDI, 2)}`;
+    if (P('asCat')) as += ` (${P('asCat')})`;
     o.push(I2 + as);
     // Tricuspid
     o.push(I + 'Tricuspid Valve:');
@@ -607,7 +634,7 @@
       if (d.spap != null) o.push(I2 + `sPAP (TRmax PG + RAP ${fmt(d.rap, 0)}) = ${fmt(d.spap, 0)} mmHg.` + (P('spapCat') ? ' ' + P('spapCat') : ''));
       else o.push(I2 + 'sPAP: RAP not estimated (no IVC assessment).');
     }
-    if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s (>100 = severe)`);
+    if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s`);
     // Pulmonic
     if (regurg(s.pr) || d.rvotVTI != null) {
       o.push(I + 'Pulmonic Valve:');
