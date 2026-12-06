@@ -420,7 +420,6 @@
   }
 
   // ---------- note ----------
-  const OBSIDIAN = 'https://publish.obsidian.md/vamsi/Topics/Diastolic+Dysfunction+-+Impaired+Relaxation+vs+Restrictive+Filling+Pattern';
 
   function buildNote(s) {
     const d = compute(s); const a = autos(s, d); const P = k => pick(s, a, k);
@@ -479,7 +478,6 @@
       o.push(`Diastology (${dia.title}):`);
       dia.lines.forEach(l => o.push(I + l));
       push(gsel, I + gsel);
-      o.push(I + OBSIDIAN);
     }
 
     // RV
