@@ -563,7 +563,7 @@
     push(d.lvotD != null, I2 + `LVOT Diameter: ${val('lvotD', 2)} cm`);
     if (d.co != null) o.push(I2 + `CO: ${fmt(d.co, 1)} L/min (SV ${fmt(d.sv, 0)} mL x HR ${fmt(d.hr, 0)})`);
     else if (d.sv != null) o.push(I2 + `SV: ${fmt(d.sv, 0)} mL`);
-    if (d.minDist != null) o.push(I2 + `Minute distance: ${fmt(d.minDist, 1)} m/min (VTI ${fmt(d.lvotVTI, 1)} cm x HR ${fmt(d.hr, 0)})`);
+    if (d.minDist != null) o.push(I2 + `Minute distance: ${fmt(d.minDist, 1)} m/min (VTI ${fmt(d.lvotVTI, 1)} cm x HR ${fmt(d.hr, 0)}; normal 9.7-20.5 m/min)`);
     if (d.svr != null) o.push(I2 + `SVR = 80 x (MAP ${fmt(d.map, 0)}${d.mapCalc ? ` [BP ${fmt(d.sbp, 0)}/${fmt(d.dbp, 0)}]` : ''} - CVP ${fmt(d.cvpUsed, 0)}${d.cvp == null ? ' [RAP est]' : ''}) / (CO ${fmt(d.co, 1)}) = ${fmt(d.svr, 0)}` + (P('svrCat') ? ` (${P('svrCat')})` : ''));
     if (d.epss != null) o.push(I2 + `EPSS ${val('epss')} mm` + (P('epssCat') ? ` (${P('epssCat')})` : ''));
     if (d.mapse != null) o.push(I2 + `MAPSE ${val('mapse')} mm` + (P('mapseCat') ? ` (${P('mapseCat')})` : ''));

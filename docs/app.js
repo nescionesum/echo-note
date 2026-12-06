@@ -248,7 +248,7 @@
 
   function calcText(k, ctx) {
     const d = ctx.d; const f = (x, n) => (x == null ? '-' : Number(x).toFixed(n));
-    if (k === 'co') return (d.mapCalc ? `MAP ${f(d.map, 0)} mmHg (from BP), ` : '') + `SV ${f(d.sv, 0)} mL, CO ${f(d.co, 1)} L/min, SVR ${f(d.svr, 0)}, Minute distance ${f(d.minDist, 1)} m/min` + (d.cvp == null && d.rap != null ? ` (CVP = RAP est ${d.rap})` : '');
+    if (k === 'co') return (d.mapCalc ? `MAP ${f(d.map, 0)} mmHg (from BP), ` : '') + `SV ${f(d.sv, 0)} mL, CO ${f(d.co, 1)} L/min, SVR ${f(d.svr, 0)}, Minute distance ${f(d.minDist, 1)} m/min (normal 9.7-20.5)` + (d.cvp == null && d.rap != null ? ` (CVP = RAP est ${d.rap})` : '');
     if (k === 'rapSec') {
       const p = [];
       if (d.tvEe != null) p.push(`Tricuspid E/e' ${f(d.tvEe, 1)}` + (d.tvEe > 6 ? ' (> 6, elevated RAP)' : ''));
