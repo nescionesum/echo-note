@@ -27,7 +27,9 @@
     lvotVTI:   { label: 'LVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^lvotvti/] },
     lvotVmax:  { label: 'LVOT Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^lvotvmax/] },
     lvotD:     { label: 'LVOT diameter', unit: 'cm', kind: 'cm', dp: 2, cmIfOver: 5, pats: [/^lvotdiam/, /^lvotd$/, /^lvotdia/] },
-    map:       { label: 'MAP', unit: 'mmHg', kind: 'raw', dp: 0, pats: [] },
+    sbp:       { label: 'Systolic BP', unit: 'mmHg', kind: 'raw', dp: 0, pats: [] },
+    dbp:       { label: 'Diastolic BP', unit: 'mmHg', kind: 'raw', dp: 0, pats: [] },
+    map:       { label: 'MAP (blank = from SBP/DBP)', unit: 'mmHg', kind: 'raw', dp: 0, pats: [] },
     cvp:       { label: 'CVP (blank = RAP from IVC)', unit: 'mmHg', kind: 'raw', dp: 0, pats: [] },
     epss:      { label: 'EPSS', unit: 'mm', kind: 'mm', dp: 0, pats: [/^epss/] },
     mapse:     { label: 'MAPSE', unit: 'mm', kind: 'mm', dp: 0, mmIfUnder: 4, pats: [/^mapse/] },
@@ -261,6 +263,8 @@
     const ivcSel = s.sel.ivcCat ? OPT.ivcCat.indexOf(s.sel.ivcCat) : d.ivcAuto;
     d.ivcIdx = ivcSel == null || ivcSel < 0 ? null : ivcSel;
     d.rap = d.ivcIdx == null ? null : RAP_OF_IVC[d.ivcIdx];
+    // MAP from SBP/DBP when not entered directly
+    if (d.map == null && d.sbp != null && d.dbp != null) { d.map = (d.sbp + 2 * d.dbp) / 3; d.mapCalc = true; }
     // SVR
     d.cvpUsed = d.cvp != null ? d.cvp : d.rap;
     if (d.map != null && d.cvpUsed != null && d.co) d.svr = 80 * (d.map - d.cvpUsed) / d.co;
@@ -463,7 +467,7 @@
     push(d.lvotD != null, I2 + `LVOT Diameter: ${val('lvotD', 2)} cm`);
     if (d.co != null) o.push(I2 + `CO: ${fmt(d.co, 1)} L/min (SV ${fmt(d.sv, 0)} mL x HR ${fmt(d.hr, 0)})`);
     else if (d.sv != null) o.push(I2 + `SV: ${fmt(d.sv, 0)} mL`);
-    if (d.svr != null) o.push(I2 + `SVR = 80 x (MAP ${fmt(d.map, 0)} - CVP ${fmt(d.cvpUsed, 0)}${d.cvp == null ? ' [RAP est]' : ''}) / (CO ${fmt(d.co, 1)}) = ${fmt(d.svr, 0)}` + (P('svrCat') ? ` (${P('svrCat')})` : ''));
+    if (d.svr != null) o.push(I2 + `SVR = 80 x (MAP ${fmt(d.map, 0)}${d.mapCalc ? ` [BP ${fmt(d.sbp, 0)}/${fmt(d.dbp, 0)}]` : ''} - CVP ${fmt(d.cvpUsed, 0)}${d.cvp == null ? ' [RAP est]' : ''}) / (CO ${fmt(d.co, 1)}) = ${fmt(d.svr, 0)}` + (P('svrCat') ? ` (${P('svrCat')})` : ''));
     if (d.epss != null) o.push(I2 + `EPSS ${val('epss')} mm` + (P('epssCat') ? ` (${P('epssCat')})` : ''));
     if (d.mapse != null) o.push(I2 + `MAPSE ${val('mapse')} mm` + (P('mapseCat') ? ` (${P('mapseCat')})` : ''));
     push(d.mvE != null, I2 + `E-Wave ${val('mvE')} cm/s`);

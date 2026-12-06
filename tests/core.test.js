@@ -50,3 +50,9 @@ rg.tr = 'No obvious TR'; rg.pr = 'PR present'; rg.mr = 'No obvious MR';
 note = C.buildNote(rg);
 assert.ok(/No obvious TR\./.test(note) && /PR present\./.test(note) && /No obvious MR\./.test(note));
 console.log('regurgitation tests passed');
+
+// MAP from SBP/DBP; direct MAP wins
+const bp = C.newStudy(); Object.assign(bp.v, { sbp: 120, dbp: 60 });
+assert.strictEqual(C.compute(bp).map, 80, 'MAP from BP');
+bp.v.map = 70; assert.strictEqual(C.compute(bp).map, 70, 'direct MAP wins');
+console.log('MAP tests passed');

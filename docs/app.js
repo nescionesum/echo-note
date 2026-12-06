@@ -39,7 +39,7 @@
     { title: 'LV', items: [
       { t: 'ssel', k: 'lvFunction', opts: O.lvFunction, label: 'Function (gross)' },
       num('lvotVTI'), sel('vtiCat', O.vtiCat, 'VTI category', true),
-      num('lvotD'), num('hr'), num('map'), num('cvp'),
+      num('lvotD'), num('hr'), num('sbp'), num('dbp'), num('map'), num('cvp'),
       { t: 'calc', k: 'co' },
       sel('svrCat', O.svrCat, 'SVR category', true),
       num('epss'), sel('epssCat', O.epssCat, 'EPSS category', true),
@@ -217,7 +217,7 @@
 
   function calcText(k, ctx) {
     const d = ctx.d; const f = (x, n) => (x == null ? '-' : Number(x).toFixed(n));
-    if (k === 'co') return `SV ${f(d.sv, 0)} mL, CO ${f(d.co, 1)} L/min, SVR ${f(d.svr, 0)}` + (d.cvp == null && d.rap != null ? ` (CVP = RAP est ${d.rap})` : '');
+    if (k === 'co') return (d.mapCalc ? `MAP ${f(d.map, 0)} mmHg (from BP), ` : '') + `SV ${f(d.sv, 0)} mL, CO ${f(d.co, 1)} L/min, SVR ${f(d.svr, 0)}` + (d.cvp == null && d.rap != null ? ` (CVP = RAP est ${d.rap})` : '');
     if (k === 'ivc') return `Collapsibility ${f(d.ivcCI, 0)}%, RAP est ${d.rap == null ? '-' : d.rap} mmHg`;
     if (k === 'tr') return `TR PG ${f(d.trGrad, 0)} mmHg, sPAP ${f(d.spap, 0)} mmHg`;
     if (k === 'mr') return `VTImitral/VTIlvot ${f(d.mrRatio, 2)}` + (d.mvVTI != null && !d.lvotVTI ? ' (enter LVOT VTI)' : '');

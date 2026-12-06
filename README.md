@@ -29,6 +29,7 @@ Turns photos of the GE Venue measurement report into a POCUS cardiac/IVC/lung no
 | RV S' | Low if < 10 cm/s |
 | RV free wall | <= 5 mm normal, 5-10 mm acute, > 10 mm chronic |
 | IVC | 2.1 cm and 50% collapse; RAP 3 / 8 / 8 / 15 |
+| MAP | Entered directly, or (SBP + 2 x DBP) / 3 when left blank and SBP/DBP entered |
 | SVR | 80 x (MAP - CVP) / CO; CVP defaults to RAP estimate; < 700 low, > 1500 high |
 | VTImitral/VTIlvot | Calculated from MV VTI and LVOT VTI; > 1.4 = severe MR (form hint only) |
 | sPAP | 4v^2 + RAP; > 40 mild, > 50 moderate, > 60 severe |
