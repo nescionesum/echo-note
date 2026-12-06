@@ -179,6 +179,7 @@
   }
 
   // ---------- study model ----------
+  const NE = 'Not evaluated'; // regurgitation default: left out of the note
   function newStudy() {
     return {
       v: {}, src: {}, sel: {},
@@ -189,7 +190,7 @@
       lvFunction: '', myoDisease: false,
       rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
-      mr: 'No obvious MR', ms: 'No obvious MS', ar: 'No obvious AR', as: 'No obvious AS', pr: 'No obvious PR',
+      mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
       summary: '', extra: '',
       created: new Date().toISOString()
@@ -224,9 +225,10 @@
     spapCat: ['sPAP <= 40; no pulmonary hypertension by TR estimate', 'sPAP > 40; mild pulmonary hypertension', 'sPAP > 50; moderate pulmonary hypertension', 'sPAP > 60; severe pulmonary hypertension'],
     side: ['None', 'Right', 'Left', 'Bilateral'],
     sliding: ['Present bilaterally', 'Absent right', 'Absent left', 'Absent bilaterally'],
-    mr: ['No obvious MR', 'MR present'], ms: ['No obvious MS', 'MS present'],
-    ar: ['No obvious AR', 'AR present'], as: ['No obvious AS', 'AS present'],
-    pr: ['No obvious PR', 'PR present'],
+    mr: [NE, 'No obvious MR', 'MR present'], ms: ['No obvious MS', 'MS present'],
+    ar: [NE, 'No obvious AR', 'AR present'], as: ['No obvious AS', 'AS present'],
+    tr: [NE, 'No obvious TR', 'TR present'],
+    pr: [NE, 'No obvious PR', 'PR present'],
     la: ['No obvious LA dilation', 'LA dilated'], ra: ['No obvious RA dilation', 'RA dilated'],
     effusion: ['None', 'Present']
   };
@@ -423,6 +425,12 @@
 
   // ---------- note ----------
 
+  // Regurgitation line: '' when not evaluated, unless a measurement implies a jet.
+  function regurg(v, implied) {
+    if (v && v !== NE) return v + '.';
+    return implied || '';
+  }
+
   function buildNote(s) {
     const d = compute(s); const a = autos(s, d); const P = k => pick(s, a, k);
     const o = []; const I = '    '; const I2 = '        ';
@@ -512,16 +520,18 @@
     // Mitral
     o.push(I + 'Mitral Valve:');
     push(d.mvDecT != null, I2 + `E-wave DecT ${val('mvDecT')} ms`);
-    let mr = s.mr + '.';
-    if (d.mrRatio != null) mr += ` VTImitral/VTIlvot ${fmt(d.mrRatio, 2)}`;
-    o.push(I2 + mr);
+    const mr = [regurg(s.mr)];
+    if (d.mrRatio != null) mr.push(`VTImitral/VTIlvot ${fmt(d.mrRatio, 2)}`);
+    push(mr.filter(Boolean).length, I2 + mr.filter(Boolean).join(' '));
     let ms = s.ms + '.';
     if (d.mvPHT != null) ms += ` PHT ${val('mvPHT')} ms`;
     if (d.mvMeanPG != null) ms += ` Mean PG ${val('mvMeanPG')} mmHg`;
     o.push(I2 + ms);
     // Aortic
     o.push(I + 'Aortic Valve:');
-    o.push(I2 + s.ar + '.' + (d.arPHT != null ? ` PHT ${val('arPHT')} ms` : ''));
+    const ar = [regurg(s.ar, d.arPHT != null && 'Aortic regurgitation: present.')];
+    if (d.arPHT != null) ar.push(`PHT ${val('arPHT')} ms`);
+    push(ar.filter(Boolean).length, I2 + ar.filter(Boolean).join(' '));
     let as = s.as + '.';
     if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
     if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
@@ -529,6 +539,8 @@
     o.push(I2 + as);
     // Tricuspid
     o.push(I + 'Tricuspid Valve:');
+    const tr = regurg(s.tr, d.trGrad != null && 'Tricuspid regurgitation: present.');
+    push(tr, I2 + tr);
     if (d.trGrad == null && d.tvE == null) o.push(I2 + 'TR velocity not obtained.');
     if (d.trGrad != null) {
       o.push(I2 + `TRmax: ${fmt(d.trGrad, 0)} mmHg` + (d.trV != null ? ` (TR Vmax ${fmt(d.trV, 2)} m/s)` : ''));
@@ -537,9 +549,11 @@
     }
     if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s (>100 = severe)`);
     // Pulmonic
-    o.push(I + 'Pulmonic Valve:');
-    o.push(I2 + (s.pr || 'No obvious PR') + '.');
-    push(d.rvotVTI != null, I2 + `RVOT VTI ${val('rvotVTI')} cm`);
+    if (regurg(s.pr) || d.rvotVTI != null) {
+      o.push(I + 'Pulmonic Valve:');
+      push(regurg(s.pr), I2 + regurg(s.pr));
+      push(d.rvotVTI != null, I2 + `RVOT VTI ${val('rvotVTI')} cm`);
+    }
     // LA / RA
     o.push(I + 'LA');
     o.push(I2 + s.la + '.' + (d.lavi != null ? ` LAVI ${val('lavi')} mL/m2` : ''));

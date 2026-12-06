@@ -81,6 +81,7 @@
       num('avVmax', 'Severe AS: Vpeak > 4 m/s or mean PG > 40 mmHg.'), num('avMeanPG')
     ] },
     { title: 'Tricuspid Valve', items: [
+      { t: 'ssel', k: 'tr', opts: O.tr, label: 'Regurgitation', noBlank: true },
       num('trVmax'), num('trPG'), { t: 'calc', k: 'tr' }, sel('spapCat', O.spapCat, 'sPAP category', true),
       num('tvE', 'Tricuspid E-wave > 100 cm/s = severe TR.')
     ] },

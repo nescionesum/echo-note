@@ -34,3 +34,19 @@ assert.ok(/^Normal/.test(C.autos(n, C.compute(n)).grade));
 
 assert.ok(C.buildNote(s).startsWith('POCUS Cardiac/IVC+Lung:'));
 console.log('core tests passed');
+
+// Regurgitation: 'Not evaluated' is the default and stays out of the note
+const rg = C.newStudy();
+let note = C.buildNote(rg);
+assert.ok(!/Not evaluated|regurgitation|obvious (MR|AR|TR|PR)/.test(note), 'NE omitted');
+assert.ok(!/Pulmonic Valve/.test(note), 'empty pulmonic section omitted');
+// TR velocity implies TR; AR PHT implies AR
+Object.assign(rg.v, { trVmax: 2.5, arPHT: 400 });
+note = C.buildNote(rg);
+assert.ok(/Tricuspid regurgitation: present\./.test(note), 'TR implied');
+assert.ok(/Aortic regurgitation: present\. PHT 400 ms/.test(note), 'AR implied');
+// explicit choice wins and prints
+rg.tr = 'No obvious TR'; rg.pr = 'PR present'; rg.mr = 'No obvious MR';
+note = C.buildNote(rg);
+assert.ok(/No obvious TR\./.test(note) && /PR present\./.test(note) && /No obvious MR\./.test(note));
+console.log('regurgitation tests passed');
