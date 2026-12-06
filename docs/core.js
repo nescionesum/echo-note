@@ -18,7 +18,7 @@
     mvE:       { label: 'MV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^mvevel/, /^mve$/, /^mvepeak/, /^evel$/] },
     mvA:       { label: 'MV A', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^mvavel/, /^mva$/, /^mvapeak/, /^avel$/] },
     mvEA:      { label: 'E/A', unit: '', kind: 'raw', dp: 2, pats: [/^mve\/aratio/, /^e\/aratio/, /^mve\/a$/, /^e\/a$/] },
-    mvDecT:    { label: 'MV DecT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvdect/, /^dect/] },
+    mvDecT:    { label: 'E-wave DecT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvdect/, /^dect/] },
     ePrimeLat: { label: "e' lateral", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^e'?lat/, /^lat(eral)?e'/, /^mvlate'/, /^lat$/] },
     ePrimeSep: { label: "e' septal", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^e'?sep/, /^e'?med/, /^sep(tal)?e'/, /^sept?$/] },
     EeLat:     { label: "E/e' lateral", unit: '', kind: 'raw', dp: 1, pats: [/^e\/e'?lat/] },
@@ -511,6 +511,7 @@
 
     // Mitral
     o.push(I + 'Mitral Valve:');
+    push(d.mvDecT != null, I2 + `E-wave DecT ${val('mvDecT')} ms`);
     let mr = s.mr + '.';
     if (d.mrRatio != null) mr += ` VTImitral/VTIlvot ${fmt(d.mrRatio, 2)} (> 1.4 = severe)`;
     else mr += ' (VTImitral/VTIlvot > 1.4 = severe)';

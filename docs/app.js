@@ -49,7 +49,7 @@
     ] },
     { title: 'Diastology', items: [
       num('mvE'), num('mvA'), num('mvEA'), num('ePrimeLat'), num('ePrimeSep'),
-      num('EeLat'), num('EeSep'), num('EeAvg'), num('mvDecT'),
+      num('EeLat'), num('EeSep'), num('EeAvg'),
       { t: 'chk', k: 'myoDisease', label: 'Reduced EF, RWMA or concentric LVH (2016: skip Algorithm #1)' },
       num('lavi'), num('lars'), num('pvSD'), num('ivrt'),
       { t: 'calc', k: 'dia' },
@@ -70,6 +70,7 @@
       { t: 'ssel', k: 'sliding', opts: O.sliding, label: 'Lung sliding', noBlank: true }
     ] },
     { title: 'Mitral Valve', items: [
+      num('mvDecT'),
       { t: 'ssel', k: 'mr', opts: O.mr, label: 'Regurgitation', noBlank: true },
       num('mvVTI', 'VTImitral/VTIlvot > 1.4 = severe MR.'),
       { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, num('mvPHT'), num('mvMeanPG')
