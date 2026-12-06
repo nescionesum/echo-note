@@ -513,8 +513,7 @@
     o.push(I + 'Mitral Valve:');
     push(d.mvDecT != null, I2 + `E-wave DecT ${val('mvDecT')} ms`);
     let mr = s.mr + '.';
-    if (d.mrRatio != null) mr += ` VTImitral/VTIlvot ${fmt(d.mrRatio, 2)} (> 1.4 = severe)`;
-    else mr += ' (VTImitral/VTIlvot > 1.4 = severe)';
+    if (d.mrRatio != null) mr += ` VTImitral/VTIlvot ${fmt(d.mrRatio, 2)}`;
     o.push(I2 + mr);
     let ms = s.ms + '.';
     if (d.mvPHT != null) ms += ` PHT ${val('mvPHT')} ms`;

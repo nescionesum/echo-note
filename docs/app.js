@@ -72,7 +72,7 @@
     { title: 'Mitral Valve', items: [
       num('mvDecT'),
       { t: 'ssel', k: 'mr', opts: O.mr, label: 'Regurgitation', noBlank: true },
-      num('mvVTI', 'VTImitral/VTIlvot > 1.4 = severe MR.'),
+      num('mvVTI', 'VTImitral/VTIlvot > 1.4 = severe MR.'), { t: 'calc', k: 'mr' },
       { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, num('mvPHT'), num('mvMeanPG')
     ] },
     { title: 'Aortic Valve', items: [
@@ -219,6 +219,7 @@
     if (k === 'co') return `SV ${f(d.sv, 0)} mL, CO ${f(d.co, 1)} L/min, SVR ${f(d.svr, 0)}` + (d.cvp == null && d.rap != null ? ` (CVP = RAP est ${d.rap})` : '');
     if (k === 'ivc') return `Collapsibility ${f(d.ivcCI, 0)}%, RAP est ${d.rap == null ? '-' : d.rap} mmHg`;
     if (k === 'tr') return `TR PG ${f(d.trGrad, 0)} mmHg, sPAP ${f(d.spap, 0)} mmHg`;
+    if (k === 'mr') return `VTImitral/VTIlvot ${f(d.mrRatio, 2)}` + (d.mvVTI != null && !d.lvotVTI ? ' (enter LVOT VTI)' : '');
     if (k === 'dia') return ctx.a._dia.lines.join(' ');
     return '';
   }
