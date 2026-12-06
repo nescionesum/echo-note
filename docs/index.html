@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Echo Note</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <div class="title">Echo Note <span id="mode"></span></div>
+  <div class="actions">
+    <button id="btnCam" class="native">Photo</button>
+    <button id="btnPick" class="native">Gallery</button>
+    <button id="btnPost">Post</button>
+    <button id="btnLoad">Load latest</button>
+    <button id="btnCopy" class="primary">Copy note</button>
+  </div>
+</header>
+<div id="toast" hidden></div>
+<main>
+  <section id="formCol"></section>
+  <section id="noteCol">
+    <div class="noteHead">
+      <h2>Note</h2>
+      <label class="gl">Guideline
+        <select id="guideline"><option value="2016">ASE/EACVI 2016</option><option value="2025">ASE 2025</option></select>
+      </label>
+    </div>
+    <textarea id="note" spellcheck="false"></textarea>
+    <p class="hint">Edits here are overwritten when a field changes. Copy uses this box as shown.</p>
+    <div id="unmatchedBox" hidden>
+      <h3>Unrecognized rows (not saved)</h3>
+      <p class="hint">Measurement rows the parser saw but has no mapping for. Send these labels to add them.</p>
+      <ul id="unmatched"></ul>
+    </div>
+    <details id="settings">
+      <summary>Settings</summary>
+      <label>Passphrase (encrypts posted data; same on phone and PC)<input id="cfgPass" type="password" autocomplete="off"></label>
+      <label>GitHub token (needed only to Post; fine-grained, this repo, Contents read/write)<input id="cfgToken" type="password" autocomplete="off"></label>
+      <label>Slot name (use a different one per person)<input id="cfgSlot"></label>
+      <label>Repo owner<input id="cfgOwner"></label>
+      <label>Repo name<input id="cfgRepo"></label>
+      <label>Data branch<input id="cfgBranch"></label>
+      <button id="btnSaveCfg">Save settings</button>
+      <button id="btnNew" class="danger">New study (clear)</button>
+      <p class="hint" id="ver"></p>
+    </details>
+  </section>
+</main>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

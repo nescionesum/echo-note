@@ -1,0 +1,555 @@
+/* Echo Note core: OCR row parsing, unit normalization, calculations,
+   diastolic algorithms (ASE/EACVI 2016 and ASE 2025), and note text.
+   Shared by the Android app (WebView) and the GitHub Pages viewer. */
+(function (root) {
+  'use strict';
+
+  // ---------- helpers ----------
+  const has = v => v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v));
+  const N = v => (has(v) ? Number(v) : null);
+  const rnd = (x, d = 1) => (x == null ? null : Math.round(x * Math.pow(10, d)) / Math.pow(10, d));
+  const fmt = (x, d = 1) => (x == null ? '' : Number(x).toFixed(d));
+
+  // ---------- field definitions ----------
+  // kind decides unit conversion. pats are tested against the compacted label
+  // (lowercase, only a-z 0-9 ' / % kept). Fields without pats are manual only.
+  const FIELDS = {
+    hr:        { label: 'HR', unit: 'bpm', kind: 'raw', dp: 0, pats: [/^hr$/, /^hr\(/, /^heartrate/] },
+    mvE:       { label: 'MV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^mvevel/, /^mve$/, /^mvepeak/, /^evel$/] },
+    mvA:       { label: 'MV A', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^mvavel/, /^mva$/, /^mvapeak/, /^avel$/] },
+    mvEA:      { label: 'E/A', unit: '', kind: 'raw', dp: 2, pats: [/^mve\/aratio/, /^e\/aratio/, /^mve\/a$/, /^e\/a$/] },
+    mvDecT:    { label: 'MV DecT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvdect/, /^dect/] },
+    ePrimeLat: { label: "e' lateral", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^e'?lat/, /^lat(eral)?e'/, /^mvlate'/, /^lat$/] },
+    ePrimeSep: { label: "e' septal", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^e'?sep/, /^e'?med/, /^sep(tal)?e'/, /^sept?$/] },
+    EeLat:     { label: "E/e' lateral", unit: '', kind: 'raw', dp: 1, pats: [/^e\/e'?lat/] },
+    EeSep:     { label: "E/e' septal", unit: '', kind: 'raw', dp: 1, pats: [/^e\/e'?sep/, /^e\/e'?med/] },
+    EeAvg:     { label: "E/e' average", unit: '', kind: 'raw', dp: 1, pats: [/^e\/e'?av/, /^e\/e'?$/, /^e\/e'?ratio/] },
+    lvotVTI:   { label: 'LVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^lvotvti/] },
+    lvotVmax:  { label: 'LVOT Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^lvotvmax/] },
+    lvotD:     { label: 'LVOT diameter', unit: 'cm', kind: 'cm', dp: 2, cmIfOver: 5, pats: [/^lvotdiam/, /^lvotd$/, /^lvotdia/] },
+    map:       { label: 'MAP', unit: 'mmHg', kind: 'raw', dp: 0, pats: [] },
+    cvp:       { label: 'CVP (blank = RAP from IVC)', unit: 'mmHg', kind: 'raw', dp: 0, pats: [] },
+    epss:      { label: 'EPSS', unit: 'mm', kind: 'mm', dp: 0, pats: [/^epss/] },
+    mapse:     { label: 'MAPSE', unit: 'mm', kind: 'mm', dp: 0, mmIfUnder: 4, pats: [/^mapse/] },
+    tapse:     { label: 'TAPSE', unit: 'mm', kind: 'mm', dp: 0, mmIfUnder: 5, pats: [/^tapse/] },
+    rvWall:    { label: 'RV free wall', unit: 'mm', kind: 'mm', dp: 1, mmIfUnder: 1.6, pats: [/^rv(fw|wall|wt|freewall)/] },
+    rvS:       { label: "RV S'", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^(rv|tv|tdi)?s'/, /^rvs$/] },
+    ivcMax:    { label: 'IVC max', unit: 'cm', kind: 'cm', dp: 1, cmIfOver: 5, pats: [/^ivcmax/, /^ivcexp/, /^ivcd(iam)?$/] },
+    ivcMin:    { label: 'IVC min', unit: 'cm', kind: 'cm', dp: 1, cmIfOver: 5, pats: [/^ivcmin/, /^ivcinsp/, /^ivcsniff/] },
+    trVmax:    { label: 'TR Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^trvmax/, /^trmaxvel/, /^trvel/, /^trv$/] },
+    trPG:      { label: 'TR max PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^trmaxpg/, /^trpg/] },
+    tvE:       { label: 'TV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tvevel/, /^tve$/] },
+    mvVTI:     { label: 'MV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^mvvti/] },
+    mvPHT:     { label: 'MV PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
+    mvMeanPG:  { label: 'MV mean PG', unit: 'mmHg', kind: 'raw', dp: 1, pats: [/^mvmeanpg/] },
+    arPHT:     { label: 'AR PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^(ar|ai|av|ao)pht/] },
+    avVmax:    { label: 'AV Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^avvmax/, /^aovmax/] },
+    avMeanPG:  { label: 'AV mean PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^avmeanpg/, /^aomeanpg/] },
+    lavi:      { label: 'LA vol index', unit: 'mL/m²', kind: 'raw', dp: 0, pats: [/^lavi/, /^la(vol|v)i/, /^lavol.*ind/] },
+    lars:      { label: 'LA reservoir strain', unit: '%', kind: 'raw', dp: 0, pats: [/^lars/, /^lasr/, /^lastrain/] },
+    pvSD:      { label: 'PV S/D', unit: '', kind: 'raw', dp: 2, pats: [/^pvs\/d/] },
+    ivrt:      { label: 'IVRT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^ivrt/] }
+  };
+
+  // ---------- unit normalization ----------
+  function normUnit(u) {
+    if (!u) return '';
+    u = u.toLowerCase().replace('²', '2');
+    if (/^(m\/s|mis|m\/5)$/.test(u)) return 'm/s';
+    if (/^cm\/s$/.test(u)) return 'cm/s';
+    if (/^mm\/s$/.test(u)) return 'mm/s';
+    if (/^mmhg$/.test(u)) return 'mmhg';
+    if (/^(cm|mm|ms|bpm|%)$/.test(u)) return u;
+    if (/^ml\/m2$/.test(u)) return 'ml/m2';
+    return u;
+  }
+
+  function convert(key, n, unit) {
+    const f = FIELDS[key]; const u = normUnit(unit);
+    let assumed = false;
+    switch (f.kind) {
+      case 'velcm':
+        if (u === 'm/s') n *= 100; else if (u === 'mm/s') n /= 10;
+        else if (!u && n < 3) { n *= 100; assumed = true; }
+        break;
+      case 'velm':
+        if (u === 'cm/s') n /= 100;
+        else if (!u && n > 20) { n /= 100; assumed = true; }
+        break;
+      case 'cm':
+        if (u === 'mm') n /= 10;
+        else if (!u && f.cmIfOver && n > f.cmIfOver) { n /= 10; assumed = true; }
+        break;
+      case 'mm':
+        if (u === 'cm') n *= 10;
+        else if (!u && f.mmIfUnder && n < f.mmIfUnder) { n *= 10; assumed = true; }
+        break;
+    }
+    return { v: rnd(n, 4), assumed };
+  }
+
+  // ---------- OCR parsing ----------
+  const UNIT_RE = '(m\\/s2|m\\/s|mis|cm\\/s|mm\\/s|mmhg|bpm|ml\\/m2|ml\\/m²|cm2|cm²|cm|mm|ms|%)';
+  const NUM_RE = new RegExp('(?:^|\\s)(-?\\d+(?:[.,]\\d+)?)\\s*' + UNIT_RE + '?(?![a-z0-9])', 'i');
+
+  function clean(t) {
+    return String(t || '').replace(/[’‘`´]/g, "'").replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function compact(label) {
+    return label.toLowerCase().replace(/[^a-z0-9'\/%]/g, '');
+  }
+  function splitLine(t) {
+    t = clean(t);
+    const m = NUM_RE.exec(t);
+    if (!m) return { label: t, num: null, unit: '' };
+    return {
+      label: t.slice(0, m.index).trim(),
+      num: Number(m[1].replace(',', '.')),
+      unit: m[2] || '',
+      rest: t.slice(m.index).trim()
+    };
+  }
+  // Known labels on the GE report that are deliberately not used.
+  const IGNORE = [/^lvotvmean/, /^lvotmaxpg/, /^lvotmeanpg/, /^lvotenv/, /^mvdecslope/, /^mve\/avel/];
+  function matchField(label) {
+    const c = compact(label);
+    if (!c) return null;
+    for (const k in FIELDS) {
+      for (const p of FIELDS[k].pats) if (p.test(c)) return k;
+    }
+    return null;
+  }
+  function median(a) {
+    if (!a.length) return 0;
+    const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  // page = { lines: [{t, x, y, w, h, a}] } in pixel coords; a = angle in degrees.
+  // Returns { values: {key: {v, raw, assumed}}, unmatched: [text] }.
+  // Only allowlisted measurement labels are kept. Text without a unit is never
+  // reported, so names, MRNs and dates are dropped.
+  function parseOcr(pages) {
+    const values = {}; const unmatched = [];
+    for (const page of pages) {
+      const lines = (page.lines || []).filter(l => l && l.t);
+      const ang = median(lines.map(l => Number(l.a) || 0)) * Math.PI / 180;
+      const cs = Math.cos(ang), sn = Math.sin(ang);
+      const L = lines.map((l, i) => {
+        const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+        return {
+          i, raw: clean(l.t), h: l.h, w: l.w,
+          rx: cs * cx + sn * cy, ry: -sn * cx + cs * cy,
+          sp: splitLine(l.t), used: false
+        };
+      });
+      for (const a of L) {
+        const key = matchField(a.sp.label);
+        if (!key) continue;
+        let num = a.sp.num, unit = a.sp.unit, rawTxt = a.raw;
+        if (num == null) {
+          const tol = 0.6 * a.h;
+          const cands = L.filter(b => b !== a && !b.used && b.sp.label === '' && b.sp.num != null &&
+            Math.abs(b.ry - a.ry) < Math.max(tol, 0.6 * b.h) && b.rx > a.rx)
+            .sort((p, q) => p.rx - q.rx);
+          if (!cands.length) continue;
+          const b = cands[0]; b.used = true;
+          num = b.sp.num; unit = b.sp.unit; rawTxt = a.raw + ' ' + b.raw;
+        }
+        a.used = true;
+        const c = convert(key, num, unit);
+        values[key] = { v: c.v, raw: rawTxt, assumed: c.assumed };
+      }
+      // Report unrecognized measurement-like rows (label + number + unit) so labels can be added later.
+      for (const a of L) {
+        if (a.used || !a.sp.label || a.sp.num == null || !a.sp.unit) continue;
+        if (IGNORE.some(p => p.test(compact(a.sp.label)))) continue;
+        unmatched.push(a.raw);
+      }
+      for (const a of L) {
+        if (a.used || a.sp.num != null || !a.sp.label || a.sp.label.length > 30) continue;
+        if (IGNORE.some(p => p.test(compact(a.sp.label)))) continue;
+        const cands = L.filter(b => b !== a && !b.used && b.sp.label === '' && b.sp.num != null && b.sp.unit &&
+          Math.abs(b.ry - a.ry) < 0.6 * Math.max(a.h, b.h) && b.rx > a.rx).sort((p, q) => p.rx - q.rx);
+        if (cands.length) unmatched.push(a.raw + ' ' + cands[0].raw);
+      }
+    }
+    return { values, unmatched };
+  }
+
+  // ---------- study model ----------
+  function newStudy() {
+    return {
+      v: {}, src: {}, sel: {},
+      guideline: '2016',
+      resident: true, eduImages: true,
+      quality: '', difficult: [], difficultOther: '', views: [],
+      effusion: 'None', effSize: '', effQuality: '', effLocation: '',
+      lvFunction: '', myoDisease: false,
+      rvFunction: 'grossly normal',
+      pleural: 'None', blines: 'None', sliding: 'Present bilaterally',
+      mr: 'No obvious MR', ms: 'No obvious MS', ar: 'No obvious AR', as: 'No obvious AS',
+      la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
+      summary: '', extra: '',
+      created: new Date().toISOString()
+    };
+  }
+
+  // ---------- option lists (text matches the Epic template) ----------
+  const OPT = {
+    quality: ['GOOD', 'POOR'],
+    difficult: ['Obesity', 'Lung Interference'],
+    views: ['Apical', 'PS', 'SX'],
+    effSize: ['trivial (seen only in systole)', 'small (<10mm)', 'moderate (10-20mm)', 'large (>20mm)', 'very large (>25mm)'],
+    effQuality: ['simple', 'loculated', 'hypoechoic', 'hyperechoic'],
+    effLocation: ['local', 'global'],
+    lvFunction: ['Normal', 'Low-Normal', 'Reduced', 'Severely Reduced'],
+    vtiCat: ['Normal', 'Low'],
+    svrCat: ['<700 = Low SVR = Distributive Shock', '700-1500 = SVR within normal range', '>1500 = High SVR = Hypovolemia, Vasopressor use, Vasodilator needed'],
+    epssCat: ['Normal', 'Abnormal'],
+    mapseCat: ['Normal', 'Reduced'],
+    grade2016: ['Normal diastolic function', 'Grade 1: E/A<0.8+E<50, normal LAP',
+      'Grade 2: E/A<0.8+E>50 or 0.8<E/A<2.0 and E/e\'>14 +/- TRmax>2.8 +/- LA Vol Ind>34; 2 or 3', 'Grade 3: E/A>2', 'Indeterminate'],
+    grade2025: ['Normal diastolic function, normal LAP', 'Grade 1: impaired relaxation, normal LAP',
+      'Grade 2: impaired relaxation, mildly-moderately elevated LAP (E/A <2)', 'Grade 3: markedly elevated LAP, restrictive filling (E/A >=2)', 'Indeterminate'],
+    rvFunction: ['grossly normal', 'mildly reduced', 'severely reduced'],
+    tapseCat: ['Normal', 'Low'],
+    rvWallCat: ['Normal RV free wall thickness is 3-4 mm', 'RV free wall thickening begins at 48 hours and can be 4-8 mm', 'Chronic RV free wall thickening is > 10 mm'],
+    ivcCat: ['IVC < 2.1cm; >50% compression w/ sniff likely RAP 3 mmHg', 'IVC > 2.1cm; >50% compression w/ sniff likely RAP 8 mmHg',
+      'IVC < 2.1cm; <50% compression w/ sniff likely RAP 8 mmHg', 'IVC > 2.1cm; <50% compression with sniff likely RAP 15 mmHg'],
+    spapCat: ['sPAP <= 40; no pulmonary hypertension by TR estimate', 'sPAP > 40; mild pulmonary hypertension', 'sPAP > 50; moderate pulmonary hypertension', 'sPAP > 60; severe pulmonary hypertension'],
+    side: ['None', 'Right', 'Left', 'Bilateral'],
+    sliding: ['Present bilaterally', 'Absent right', 'Absent left', 'Absent bilaterally'],
+    mr: ['No obvious MR', 'MR present'], ms: ['No obvious MS', 'MS present'],
+    ar: ['No obvious AR', 'AR present'], as: ['No obvious AS', 'AS present'],
+    la: ['No obvious LA dilation', 'LA dilated'], ra: ['No obvious RA dilation', 'RA dilated'],
+    effusion: ['None', 'Present']
+  };
+  const RAP_OF_IVC = [3, 8, 8, 15];
+
+  // ---------- calculations ----------
+  function compute(s) {
+    const d = {};
+    for (const k in FIELDS) d[k] = N(s.v[k]);
+    // E/A
+    if (d.mvEA == null && d.mvE != null && d.mvA) d.mvEA = d.mvE / d.mvA;
+    // e' average
+    d.ePrimeAvg = (d.ePrimeLat != null && d.ePrimeSep != null) ? (d.ePrimeLat + d.ePrimeSep) / 2 : null;
+    if (d.EeLat == null && d.mvE != null && d.ePrimeLat) d.EeLat = d.mvE / d.ePrimeLat;
+    if (d.EeSep == null && d.mvE != null && d.ePrimeSep) d.EeSep = d.mvE / d.ePrimeSep;
+    if (d.EeAvg == null && d.mvE != null && d.ePrimeAvg) d.EeAvg = d.mvE / d.ePrimeAvg;
+    // CO
+    if (d.lvotVTI != null && d.lvotD != null) {
+      d.lvotArea = Math.PI * Math.pow(d.lvotD / 2, 2);
+      d.sv = d.lvotVTI * d.lvotArea;
+      if (d.hr != null) d.co = d.sv * d.hr / 1000;
+    }
+    // IVC
+    if (d.ivcMax != null && d.ivcMin != null && d.ivcMax > 0) d.ivcCI = (d.ivcMax - d.ivcMin) / d.ivcMax * 100;
+    d.ivcAuto = null;
+    if (d.ivcMax != null && d.ivcCI != null) {
+      const big = d.ivcMax > 2.1, coll = d.ivcCI > 50;
+      d.ivcAuto = coll ? (big ? 1 : 0) : (big ? 3 : 2);
+    }
+    const ivcSel = s.sel.ivcCat ? OPT.ivcCat.indexOf(s.sel.ivcCat) : d.ivcAuto;
+    d.ivcIdx = ivcSel == null || ivcSel < 0 ? null : ivcSel;
+    d.rap = d.ivcIdx == null ? null : RAP_OF_IVC[d.ivcIdx];
+    // SVR
+    d.cvpUsed = d.cvp != null ? d.cvp : d.rap;
+    if (d.map != null && d.cvpUsed != null && d.co) d.svr = 80 * (d.map - d.cvpUsed) / d.co;
+    // TR
+    d.trGrad = d.trPG != null ? d.trPG : (d.trVmax != null ? 4 * d.trVmax * d.trVmax : null);
+    if (d.trVmax == null && d.trPG != null) d.trVmaxCalc = Math.sqrt(d.trPG / 4);
+    d.trV = d.trVmax != null ? d.trVmax : (d.trVmaxCalc != null ? d.trVmaxCalc : null);
+    if (d.trGrad != null && d.rap != null) d.spap = d.trGrad + d.rap;
+    // MR ratio
+    if (d.mvVTI != null && d.lvotVTI) d.mrRatio = d.mvVTI / d.lvotVTI;
+    return d;
+  }
+
+  // auto categories; returns option text or ''
+  function autos(s, d) {
+    const a = {};
+    if (d.lvotVTI != null) a.vtiCat = d.lvotVTI < 18 ? 'Low' : 'Normal';
+    if (d.svr != null) a.svrCat = d.svr < 700 ? OPT.svrCat[0] : d.svr > 1500 ? OPT.svrCat[2] : OPT.svrCat[1];
+    if (d.epss != null) a.epssCat = d.epss > 7 ? 'Abnormal' : 'Normal';
+    if (d.mapse != null) a.mapseCat = d.mapse < 10 ? 'Reduced' : 'Normal';
+    if (d.tapse != null) a.tapseCat = d.tapse < 17 ? 'Low' : 'Normal';
+    if (d.rvWall != null) a.rvWallCat = d.rvWall <= 5 ? OPT.rvWallCat[0] : d.rvWall <= 10 ? OPT.rvWallCat[1] : OPT.rvWallCat[2];
+    if (d.ivcAuto != null) a.ivcCat = OPT.ivcCat[d.ivcAuto];
+    if (d.spap != null) a.spapCat = d.spap > 60 ? OPT.spapCat[3] : d.spap > 50 ? OPT.spapCat[2] : d.spap > 40 ? OPT.spapCat[1] : OPT.spapCat[0];
+    const dia = s.guideline === '2025' ? dia2025(s, d) : dia2016(s, d);
+    a.grade = dia.grade;
+    a._dia = dia;
+    return a;
+  }
+  const pick = (s, a, k) => s.sel[k] || a[k] || '';
+
+  // E/e' with site-appropriate cutoff
+  function eeInfo(d) {
+    if (d.EeAvg != null) return { v: d.EeAvg, site: 'average', cut: 14 };
+    if (d.EeLat != null) return { v: d.EeLat, site: 'lateral', cut: 13 };
+    if (d.EeSep != null) return { v: d.EeSep, site: 'septal', cut: 15 };
+    return null;
+  }
+
+  // ----- ASE/EACVI 2016 -----
+  function dia2016(s, d) {
+    const lines = []; const crit = [];
+    const ee = eeInfo(d);
+    if (ee) crit.push({ name: `E/e' ${ee.site} ${fmt(ee.v)} (>${ee.cut})`, pos: ee.v > ee.cut });
+    if (d.ePrimeSep != null || d.ePrimeLat != null) {
+      const pos = (d.ePrimeSep != null && d.ePrimeSep < 7) || (d.ePrimeLat != null && d.ePrimeLat < 10);
+      const parts = [];
+      if (d.ePrimeSep != null) parts.push(`septal e' ${fmt(d.ePrimeSep, 0)} (<7)`);
+      if (d.ePrimeLat != null) parts.push(`lateral e' ${fmt(d.ePrimeLat, 0)} (<10)`);
+      crit.push({ name: parts.join(', '), pos });
+    }
+    if (d.trV != null) crit.push({ name: `TR ${fmt(d.trV, 1)} m/s (>2.8)`, pos: d.trV > 2.8 });
+    if (d.lavi != null) crit.push({ name: `LAVI ${fmt(d.lavi, 0)} (>34)`, pos: d.lavi > 34 });
+    const missing = [];
+    if (!ee) missing.push("E/e'"); if (d.ePrimeSep == null && d.ePrimeLat == null) missing.push("e'");
+    if (d.trV == null) missing.push('TR velocity'); if (d.lavi == null) missing.push('LAVI');
+
+    let alg1 = null;
+    if (!s.myoDisease && crit.length) {
+      const p = crit.filter(c => c.pos).length; const n = crit.length;
+      alg1 = p / n > 0.5 ? 'dd' : p / n < 0.5 ? 'normal' : 'indeterminate';
+      lines.push(`Algorithm #1 (EF>50, no RWMA, no concentric LVH): ${p} of ${n} available criteria positive.`);
+      lines.push('Positive: ' + (crit.filter(c => c.pos).map(c => c.name).join('; ') || 'none') +
+        '. Negative: ' + (crit.filter(c => !c.pos).map(c => c.name).join('; ') || 'none') + '.');
+      if (missing.length) lines.push('Not obtained: ' + missing.join(', ') + '.');
+      lines.push('Algorithm #1 result: ' + (alg1 === 'dd' ? 'diastolic dysfunction' : alg1 === 'normal' ? 'normal diastolic function' : 'indeterminate') + '.');
+    }
+    let grade = '';
+    if (alg1 === 'normal') grade = OPT.grade2016[0];
+    else if (s.myoDisease || alg1 === 'dd' || alg1 === 'indeterminate') {
+      const g = grade2016(d, ee);
+      lines.push('Algorithm #2 (grading' + (s.myoDisease ? ', reduced EF or myocardial disease' : '') + '): ' + g.why);
+      grade = g.grade;
+    } else {
+      grade = '';
+    }
+    return { lines, grade, opts: OPT.grade2016, title: 'ASE/EACVI 2016' };
+  }
+  function grade2016(d, ee) {
+    const E = d.mvE, EA = d.mvEA;
+    if (EA == null || E == null) return { grade: OPT.grade2016[4], why: 'E and A velocities needed; indeterminate.' };
+    if (EA <= 0.8 && E <= 50) return { grade: OPT.grade2016[1], why: `E/A ${fmt(EA, 2)}, E ${fmt(E, 0)} cm/s.` };
+    if (EA >= 2) return { grade: OPT.grade2016[3], why: `E/A ${fmt(EA, 2)}.` };
+    const c = [];
+    if (ee) c.push({ n: `E/e' ${ee.site} ${fmt(ee.v)}`, p: ee.v > ee.cut });
+    if (d.trV != null) c.push({ n: `TR ${fmt(d.trV, 1)} m/s`, p: d.trV > 2.8 });
+    if (d.lavi != null) c.push({ n: `LAVI ${fmt(d.lavi, 0)}`, p: d.lavi > 34 });
+    const pos = c.filter(x => x.p).length, neg = c.length - pos;
+    const desc = `E/A ${fmt(EA, 2)}, E ${fmt(E, 0)} cm/s; ` + (c.length ? c.map(x => x.n + (x.p ? ' (+)' : ' (-)')).join(', ') : 'no LAP criteria available');
+    let grade;
+    if (c.length === 3) grade = pos >= 2 ? OPT.grade2016[2] : OPT.grade2016[1];
+    else if (c.length === 2) grade = pos === 2 ? OPT.grade2016[2] : neg === 2 ? OPT.grade2016[1] : OPT.grade2016[4];
+    else grade = OPT.grade2016[4];
+    return { grade, why: desc + '.' };
+  }
+
+  // ----- ASE 2025 (sinus rhythm LAP algorithm) -----
+  function dia2025(s, d) {
+    const lines = [];
+    // Step 1: e' reduced (septal <=6, lateral <=7, average <=6.5)
+    let eRed = null, eTxt = '';
+    if (d.ePrimeAvg != null) { eRed = d.ePrimeAvg <= 6.5; eTxt = `average e' ${fmt(d.ePrimeAvg)} cm/s (<=6.5)`; }
+    else if (d.ePrimeSep != null) { eRed = d.ePrimeSep <= 6; eTxt = `septal e' ${fmt(d.ePrimeSep, 0)} cm/s (<=6)`; }
+    else if (d.ePrimeLat != null) { eRed = d.ePrimeLat <= 7; eTxt = `lateral e' ${fmt(d.ePrimeLat, 0)} cm/s (<=7)`; }
+    const ee = eeInfo(d);
+    const eeHigh = ee ? ee.v > ee.cut : null;
+    let pHigh = null, pTxt = '';
+    if (d.spap != null) { pHigh = d.spap >= 35; pTxt = `PASP ${fmt(d.spap, 0)} mmHg (>=35)`; }
+    else if (d.trV != null) { pHigh = d.trV >= 2.8; pTxt = `TR ${fmt(d.trV, 1)} m/s (>=2.8)`; }
+    const main = [
+      { n: "e'", t: eTxt, v: eRed },
+      { n: "E/e'", t: ee ? `E/e' ${ee.site} ${fmt(ee.v)} (>${ee.cut})` : '', v: eeHigh },
+      { n: 'PASP/TR', t: pTxt, v: pHigh }
+    ];
+    const known = main.filter(m => m.v !== null);
+    const abn = known.filter(m => m.v);
+    lines.push('Primary: ' + (known.length ? known.map(m => m.t + (m.v ? ' abnormal' : ' normal')).join('; ') : 'none available') + '.');
+    const miss = main.filter(m => m.v === null).map(m => m.n);
+    if (miss.length) lines.push('Not obtained: ' + miss.join(', ') + '.');
+
+    // supplemental
+    const sup = [];
+    if (d.pvSD != null) sup.push({ t: `PV S/D ${fmt(d.pvSD, 2)} (<=0.67)`, v: d.pvSD <= 0.67 });
+    if (d.lars != null) sup.push({ t: `LARS ${fmt(d.lars, 0)}% (<=18)`, v: d.lars <= 18 });
+    if (d.lavi != null) sup.push({ t: `LAVI ${fmt(d.lavi, 0)} (>34)`, v: d.lavi > 34 });
+    if (d.ivrt != null) sup.push({ t: `IVRT ${fmt(d.ivrt, 0)} ms (<=70)`, v: d.ivrt <= 70 });
+
+    const EA = d.mvEA;
+    let lap = null; // 'normal' | 'elevated' | 'indeterminate'
+    let why = '';
+    if (known.length === 3 && abn.length === 0) { lap = 'normal'; why = 'all primary variables normal'; }
+    else if (known.length === 3 && abn.length === 3) { lap = 'elevated'; why = 'all three primary variables abnormal'; }
+    else if (known.length === 3 && abn.length === 1 && eRed && EA != null && EA <= 0.8) { lap = 'normal'; why = "reduced e' only with E/A <=0.8"; }
+    else if (known.length >= 2 && abn.length === 0) { lap = 'normal'; why = 'available primary variables normal (limited data)'; }
+    else {
+      if (sup.length) {
+        const sp = sup.filter(x => x.v);
+        lines.push('Additional: ' + sup.map(x => x.t + (x.v ? ' abnormal' : ' normal')).join('; ') + '.');
+        lap = sp.length ? 'elevated' : 'normal';
+        why = sp.length ? 'additional variable(s) abnormal' : 'additional variables normal';
+      } else {
+        lap = 'indeterminate';
+        why = known.length < 2 ? 'insufficient primary data' : 'mixed primary findings; no PV S/D, LARS, LAVI or IVRT available';
+      }
+    }
+    let grade;
+    if (lap === 'elevated') {
+      if (EA == null) grade = 'Indeterminate';
+      else grade = EA >= 2 ? OPT.grade2025[3] : OPT.grade2025[2];
+    } else if (lap === 'normal') {
+      grade = eRed ? OPT.grade2025[1] : OPT.grade2025[0];
+    } else grade = OPT.grade2025[4];
+    if (lap === 'elevated' && EA == null) grade = OPT.grade2025[4];
+    lines.push(`LAP estimate: ${lap} (${why})` + (EA != null ? `; E/A ${fmt(EA, 2)}.` : '.'));
+    return { lines, grade, opts: OPT.grade2025, title: 'ASE 2025' };
+  }
+
+  // ---------- note ----------
+  const OBSIDIAN = 'https://publish.obsidian.md/vamsi/Topics/Diastolic+Dysfunction+-+Impaired+Relaxation+vs+Restrictive+Filling+Pattern';
+
+  function buildNote(s) {
+    const d = compute(s); const a = autos(s, d); const P = k => pick(s, a, k);
+    const o = []; const I = '    '; const I2 = '        ';
+    const val = (k, dp) => (d[k] == null ? null : fmt(d[k], dp != null ? dp : (FIELDS[k] ? FIELDS[k].dp : 1)));
+    const push = (cond, text) => { if (cond) o.push(text); };
+
+    o.push('POCUS Cardiac/IVC+Lung:');
+    o.push('- TTE was performed at bedside by myself' + (s.resident ? ' and resident.' : '.'));
+    push(s.quality, '- Image Quality: ' + s.quality);
+    const diff = (s.difficult || []).concat(s.difficultOther ? [s.difficultOther] : []);
+    push(diff.length, '- Technically difficult due to: ' + diff.join(', '));
+    push((s.views || []).length, '- Views obtained/attempted: ' + s.views.join(', '));
+    o.push('- Main purpose of this study was to r/o obvious pathology requiring emergent intervention');
+    push(s.eduImages, '- Other images obtained for educational reasons.');
+    o.push('- Findings:');
+
+    // Pericardium
+    if (s.effusion === 'Present') {
+      o.push(I + 'There was a pericardial effusion:');
+      push(s.effSize, I2 + 'Measure size in end-diastole: ' + s.effSize);
+      push(s.effQuality, I2 + 'Quality of effusion: ' + s.effQuality);
+      push(s.effLocation, I2 + 'Location of effusion: ' + s.effLocation);
+    } else o.push(I + 'There was no obvious pericardial effusion.');
+
+    // LV
+    o.push(I + 'LV');
+    push(s.lvFunction, I2 + 'Function: grossly ' + s.lvFunction + ' appearing.');
+    if (d.lvotVTI != null) o.push(I2 + `LVOT VTI ${val('lvotVTI')} cm` + (P('vtiCat') ? ` (${P('vtiCat')})` : ''));
+    push(d.lvotD != null, I2 + `LVOT Diameter: ${val('lvotD', 2)} cm`);
+    if (d.co != null) o.push(I2 + `CO: ${fmt(d.co, 1)} L/min (SV ${fmt(d.sv, 0)} mL x HR ${fmt(d.hr, 0)})`);
+    else if (d.sv != null) o.push(I2 + `SV: ${fmt(d.sv, 0)} mL`);
+    if (d.svr != null) o.push(I2 + `SVR = 80 x (MAP ${fmt(d.map, 0)} - CVP ${fmt(d.cvpUsed, 0)}${d.cvp == null ? ' [RAP est]' : ''}) / (CO ${fmt(d.co, 1)}) = ${fmt(d.svr, 0)}` + (P('svrCat') ? ` (${P('svrCat')})` : ''));
+    if (d.epss != null) o.push(I2 + `EPSS ${val('epss')} mm` + (P('epssCat') ? ` (${P('epssCat')})` : ''));
+    if (d.mapse != null) o.push(I2 + `MAPSE ${val('mapse')} mm` + (P('mapseCat') ? ` (${P('mapseCat')})` : ''));
+    push(d.mvE != null, I2 + `E-Wave ${val('mvE')} cm/s`);
+    push(d.mvA != null, I2 + `A-Wave ${val('mvA')} cm/s`);
+    push(d.mvEA != null, I2 + `E/A Ratio ${fmt(d.mvEA, 2)}`);
+    const ep = [];
+    if (d.ePrimeSep != null) ep.push(`septal ${fmt(d.ePrimeSep, 0)}`);
+    if (d.ePrimeLat != null) ep.push(`lateral ${fmt(d.ePrimeLat, 0)}`);
+    if (d.ePrimeAvg != null) ep.push(`average ${fmt(d.ePrimeAvg, 1)}`);
+    push(ep.length, I2 + `E' ${ep.join(', ')} cm/s`);
+    const er = [];
+    if (d.EeSep != null) er.push(`septal ${fmt(d.EeSep, 1)}`);
+    if (d.EeLat != null) er.push(`lateral ${fmt(d.EeLat, 1)}`);
+    if (d.EeAvg != null) er.push(`average ${fmt(d.EeAvg, 1)}`);
+    push(er.length, I2 + `E/E' Ratio ${er.join(', ')}`);
+
+    // Diastology
+    const dia = a._dia;
+    const gsel = s.sel.grade || a.grade;
+    const hasDia = d.mvE != null || d.ePrimeLat != null || d.ePrimeSep != null || s.sel.grade;
+    if (hasDia) {
+      o.push(`Diastology (${dia.title}):`);
+      dia.lines.forEach(l => o.push(I + l));
+      push(gsel, I + gsel);
+      o.push(I + OBSIDIAN);
+    }
+
+    // RV
+    o.push(I + 'RV');
+    push(s.rvFunction, I2 + 'Function ' + s.rvFunction);
+    if (d.tapse != null) o.push(I2 + `TAPSE ${val('tapse')} mm` + (P('tapseCat') ? ` (${P('tapseCat')})` : ''));
+    if (d.rvWall != null) o.push(I2 + `RV Wall Thickness: ${val('rvWall')} mm` + (P('rvWallCat') ? ` (${P('rvWallCat')})` : ''));
+    push(d.rvS != null, I2 + `S' = ${val('rvS')} cm/s (normal 10+)`);
+
+    // IVC
+    if (P('ivcCat') || d.ivcMax != null) {
+      o.push(I + 'IVC: ' + (P('ivcCat') || ''));
+      push(d.ivcMax != null, I2 + `IVC Max: ${val('ivcMax')} cm`);
+      push(d.ivcMin != null, I2 + `IVC Min: ${val('ivcMin')} cm`);
+      push(d.ivcCI != null, I2 + `CI: ${fmt(d.ivcCI, 0)}%`);
+    }
+
+    // Lungs
+    o.push(I + 'Lungs:');
+    o.push(I2 + (s.pleural === 'None' ? 'There was no obvious pleural effusion.' :
+      `There was a pleural effusion (${s.pleural.toLowerCase()}${s.pleural === 'Bilateral' ? '' : ' side'}).`));
+    o.push(I2 + (s.blines === 'None' ? 'B-lines were not present anteriorly bilaterally at upper BLUE-point' :
+      `B-lines were present anteriorly at upper BLUE-point (${s.blines.toLowerCase()}).`));
+    o.push(I2 + (s.sliding === 'Present bilaterally' ? 'Bilateral anterior lung sliding bilaterally present at upper BLUE-point (no PTX)' :
+      `Lung sliding ${s.sliding.toLowerCase()} at upper BLUE-point.`));
+
+    // Mitral
+    o.push(I + 'Mitral');
+    let mr = s.mr + '.';
+    if (d.mrRatio != null) mr += ` VTImitral/VTIlvot ${fmt(d.mrRatio, 2)} (> 1.4 = severe)`;
+    else mr += ' (VTImitral/VTIlvot > 1.4 = severe)';
+    o.push(I + mr);
+    let ms = s.ms + '.';
+    if (d.mvPHT != null) ms += ` PHT ${val('mvPHT')} ms`;
+    if (d.mvMeanPG != null) ms += ` Mean PG ${val('mvMeanPG')} mmHg`;
+    o.push(I + ms);
+    // Aortic
+    o.push(I + 'Aortic');
+    o.push(I + s.ar + '.' + (d.arPHT != null ? ` PHT ${val('arPHT')} ms` : ''));
+    let as = s.as + '.';
+    if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
+    if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
+    as += ' (Vpeak>4, Mean PG>40 = severe)';
+    o.push(I + as);
+    // Tricuspid
+    o.push(I + 'Tricuspid');
+    if (d.trGrad != null) {
+      o.push(I2 + `TRmax: ${fmt(d.trGrad, 0)} mmHg` + (d.trV != null ? ` (TR Vmax ${fmt(d.trV, 2)} m/s)` : ''));
+      if (d.spap != null) o.push(I2 + `sPAP (TRmax PG + RAP ${fmt(d.rap, 0)}) = ${fmt(d.spap, 0)} mmHg.` + (P('spapCat') ? ' ' + P('spapCat') : ''));
+      else o.push(I2 + 'sPAP: RAP not estimated (no IVC assessment).');
+    }
+    if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s (>100 = severe)`);
+    // LA / RA
+    o.push(I + 'LA');
+    o.push(I + s.la + '.' + (d.lavi != null ? ` LAVI ${val('lavi')} mL/m2` : ''));
+    o.push(I + 'RA');
+    o.push(I + s.ra + '.');
+
+    // Summary
+    o.push('Summary:');
+    if (s.summary && s.summary.trim()) s.summary.trim().split(/\n+/).forEach(l => o.push('- ' + l.trim()));
+    const plump = d.ivcIdx === 3 || (d.ivcMax != null && d.ivcMax > 2.1 && d.ivcCI != null && d.ivcCI < 50);
+    if (s.blines === 'None' && !plump) o.push('- There were no obvious signs of fluid overload (B-lines, plump IVC)');
+    else {
+      const f = [];
+      if (s.blines !== 'None') f.push(`B-lines (${s.blines.toLowerCase()})`);
+      if (plump) f.push('plump IVC');
+      o.push('- Signs of possible fluid overload: ' + f.join(', '));
+    }
+    o.push(s.sliding === 'Present bilaterally' ? '- There was no obvious anterior pneumothorax' :
+      `- Lung sliding ${s.sliding.toLowerCase()}; evaluate for pneumothorax`);
+    const bigEff = s.effusion === 'Present' && /large/.test(s.effSize || '');
+    if (s.effusion !== 'Present') o.push('- There was no large pericardial effusion');
+    else o.push(`- There was a ${s.effSize ? s.effSize.replace(/\s*\(.*\)/, '') : ''} pericardial effusion`.replace(/\s+/g, ' ') + (bigEff ? '' : ''));
+    if (s.extra && s.extra.trim()) o.push('- ' + s.extra.trim());
+    return o.join('\n');
+  }
+
+  const api = { FIELDS, OPT, newStudy, parseOcr, splitLine, matchField, compute, autos, buildNote, convert };
+  root.EchoCore = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
