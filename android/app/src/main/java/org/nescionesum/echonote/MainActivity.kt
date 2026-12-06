@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
         val image = try {
             loadImage(uri)
         } catch (e: Throwable) {
-            js("EchoBridge.onError(${JSONObject.quote(e.message ?: "cannot open image")})")
+            js("EchoBridge.onError(${JSONObject.quote("Image failed: " + (e.message ?: e.javaClass.simpleName))})")
             runOcr(uris.drop(1), done)
             return
         }
@@ -183,8 +183,9 @@ class MainActivity : ComponentActivity() {
     /** Decode at most ~2000 px on the long side and apply EXIF rotation, to keep memory low. */
     private fun loadImage(uri: Uri): InputImage {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            ?: throw IOException("cannot open image")
+        // decodeStream returns null when inJustDecodeBounds is set, so check the stream, not the result.
+        val stream = contentResolver.openInputStream(uri) ?: throw IOException("cannot open image")
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
         if (maxDim <= 0) throw IOException("not an image")
         var sample = 1
@@ -232,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 var f: File? = null
                 try {
                     crumb("opening camera app")
-                    f = File.createTempFile("ws", ".jpg", photoDir())
+                    f = File.createTempFile("echo_", ".jpg", photoDir())
                     pendingPath = f.absolutePath
                     takePicture.launch(providerUri(f))
                 } catch (e: Throwable) {
