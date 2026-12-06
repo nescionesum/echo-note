@@ -24,14 +24,23 @@ Turns photos of the GE Venue measurement report into a POCUS cardiac/IVC/lung no
 |---|---|
 | LVOT VTI | Low if < 18 cm |
 | EPSS | Abnormal if > 7 mm |
-| MAPSE | Reduced if < 10 mm |
+| MAPSE | Reduced if < 8 mm; normal if >= 12 mm (female) or >= 14 mm (male, also used when sex not set); borderline between |
 | TAPSE | Low if < 17 mm |
+| RV S' | Low if < 10 cm/s |
 | RV free wall | <= 5 mm normal, 5-10 mm acute, > 10 mm chronic |
 | IVC | 2.1 cm and 50% collapse; RAP 3 / 8 / 8 / 15 |
 | SVR | 80 x (MAP - CVP) / CO; CVP defaults to RAP estimate; < 700 low, > 1500 high |
+| VTImitral/VTIlvot | Calculated from MV VTI and LVOT VTI; > 1.4 = severe MR (form hint only) |
 | sPAP | 4v^2 + RAP; > 40 mild, > 50 moderate, > 60 severe |
 | E/e' single site | lateral > 13, septal > 15, average > 14 |
 | 2016 Algorithm #1 | septal e' < 7 or lateral e' < 10, E/e', TR > 2.8, LAVI > 34; > 50% positive = DD |
 | 2025 LAP | e' reduced (septal <= 6, lateral <= 7, average <= 6.5), E/e', PASP >= 35 or TR >= 2.8; then PV S/D <= 0.67, LARS <= 18%, LAVI > 34, IVRT <= 70 |
+
+## Note output
+
+- Reference ranges and teaching hints show in the form only. The note carries the value and its category, e.g. `MAPSE 5 mm (Reduced)`, `No obvious MR. VTImitral/VTIlvot 1.50`.
+- Regurgitation (mitral, aortic, tricuspid, pulmonic) defaults to "Not evaluated", which is left out of the note. Any other selection prints as chosen.
+- A measurement that requires a jet overrides "Not evaluated": TR Vmax or TR max PG prints `Tricuspid regurgitation: present.`; AR PHT prints `Aortic regurgitation: present.` An explicit dropdown choice always wins.
+- The Pulmonic Valve heading is printed only when PR is evaluated or RVOT VTI is entered.
 
 Tests: `node tests/core.test.js`
