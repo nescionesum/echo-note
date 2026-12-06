@@ -38,7 +38,7 @@ Turns photos of the GE Venue measurement report into a POCUS cardiac/IVC/lung no
 
 ## Note output
 
-- Reference ranges and teaching hints show in the form only. The note carries the value and its category, e.g. `MAPSE 5 mm (Reduced)`, `No obvious MR. VTImitral/VTIlvot 1.50`.
+- MAPSE and MR ratio reference text shows in the form only. The note carries the value and its category, e.g. `MAPSE 5 mm (Reduced)`, `No obvious MR. VTImitral/VTIlvot 1.50`. TAPSE, RV S', AS and tricuspid E-wave lines still include their cutoffs.
 - Regurgitation (mitral, aortic, tricuspid, pulmonic) defaults to "Not evaluated", which is left out of the note. Any other selection prints as chosen.
 - A measurement that requires a jet overrides "Not evaluated": TR Vmax or TR max PG prints `Tricuspid regurgitation: present.`; AR PHT prints `Aortic regurgitation: present.` An explicit dropdown choice always wins.
 - The Pulmonic Valve heading is printed only when PR is evaluated or RVOT VTI is entered.
