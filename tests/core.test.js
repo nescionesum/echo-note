@@ -57,16 +57,36 @@ assert.strictEqual(C.compute(bp).map, 80, 'MAP from BP');
 bp.v.map = 70; assert.strictEqual(C.compute(bp).map, 70, 'direct MAP wins');
 console.log('MAP tests passed');
 
-// IVC -> RAP (ASE 2025)
-const ivc = (max, min, noSniff) => { const x = C.newStudy(); x.noSniff = !!noSniff; Object.assign(x.v, { ivcMax: max, ivcMin: min }); return C.compute(x).rap; };
-assert.strictEqual(ivc(1.8, 0.8), 3, 'normal, collapsing');
-assert.strictEqual(ivc(1.8, 1.5), 8, 'normal, not collapsing = indeterminate');
-assert.strictEqual(ivc(2.4, 1.0), 8, 'dilated, collapsing = indeterminate');
-assert.strictEqual(ivc(2.3, 2.1), 15, 'dilated > 2.1');
-assert.strictEqual(ivc(2.8, 2.6), 20, 'dilated > 2.5');
-assert.strictEqual(ivc(1.8, 1.4, true), 3, 'no sniff: 22% >= 20%');
+// IVC -> RAP (ASE 2025, Figure 3)
+const mk = (max, min, o) => { const x = Object.assign(C.newStudy(), o || {}); Object.assign(x.v, { ivcMax: max, ivcMin: min }, (o && o.v) || {}); return x; };
+const rap = (max, min, o) => C.compute(mk(max, min, o)).rap;
+assert.strictEqual(rap(1.8, 0.8), 3, 'normal, collapsing');
+assert.strictEqual(rap(1.8, 1.5), 8, 'indeterminate, no secondary indices');
+assert.strictEqual(rap(2.4, 1.0), 8, 'dilated, collapsing = indeterminate');
+assert.strictEqual(rap(2.3, 2.1), 15, 'dilated, not collapsing');
+assert.strictEqual(rap(2.8, 2.6), 15, '> 2.5 without hepatic vein findings stays 15');
+assert.strictEqual(rap(2.8, 2.6, { hvCongest: true }), 20, '> 2.5 with hepatic vein findings');
+// indeterminate resolved by secondary indices
+assert.strictEqual(rap(1.8, 1.5, { v: { tvE: 70, tvEprime: 10 } }), 15, "TV E/e' > 6 upgrades");
+assert.strictEqual(rap(1.8, 1.5, { v: { tvE: 40, tvEprime: 10, hvSD: 1.4 } }), 3, 'both normal downgrades');
+assert.strictEqual(rap(1.8, 1.5, { v: { hvSD: 1.4 } }), 8, 'one normal index: unclear');
+assert.strictEqual(rap(1.8, 1.5, { ra: 'RA dilated' }), 15, 'RA enlargement upgrades');
+// quiet respiration (unable to sniff)
+assert.strictEqual(rap(1.8, 1.4, { noSniff: true }), 3, 'normal, >= 20%');
+assert.strictEqual(rap(1.8, 1.6, { noSniff: true }), 8, 'normal, < 20%');
+assert.strictEqual(rap(2.4, 1.8, { noSniff: true }), 8, 'dilated, >= 20%');
+assert.strictEqual(rap(2.4, 2.2, { noSniff: true }), 15, 'dilated, < 20%');
+// ventilated: collapse ignored, secondary indices decide
+assert.strictEqual(rap(1.8, 0.8, { ppv: true }), 8, 'PPV, no indices');
+assert.strictEqual(rap(1.8, 0.8, { ppv: true, rvRestrictive: true }), 15, 'PPV, restrictive filling');
 const leg = C.newStudy(); leg.sel.ivcCat = 'IVC > 2.1cm; <50% compression with sniff likely RAP 15 mmHg';
 assert.strictEqual(C.compute(leg).rap, 15, 'legacy selection');
-const tv = C.newStudy(); Object.assign(tv.v, { tvE: 70, tvEprime: 10, ivcMax: 2 }); assert.strictEqual(C.compute(tv).tvEe, 7);
-assert.strictEqual(ivc(1.8, 1.5, false), 8, 'sniff: 17% < 50%');
-console.log('IVC tests passed');
+assert.ok(/Basis: IVC 1\.8 cm \(<= 2\.1\), 17% collapse with sniff \(< 50%\): indeterminate; secondary indices present \(tricuspid E\/e' 7\.0\): upgraded\./
+  .test(C.buildNote(mk(1.8, 1.5, { v: { tvE: 70, tvEprime: 10 } }))), 'basis line');
+
+// MS by mean PG
+const msg = pg => { const x = C.newStudy(); x.v.mvMeanPG = pg; return C.buildNote(x); };
+assert.ok(/Mean PG 3\.0 mmHg \(mild MS if present\)/.test(msg(3)));
+assert.ok(/Mean PG 5\.0 mmHg \(moderate MS\)/.test(msg(5)));
+assert.ok(/Mean PG 12\.0 mmHg \(severe MS\)/.test(msg(12)));
+console.log('IVC and MS tests passed');

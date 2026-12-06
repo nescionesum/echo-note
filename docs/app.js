@@ -63,11 +63,14 @@
     ] },
     { title: 'IVC', items: [
       num('ivcMax'), num('ivcMin'),
-      { t: 'chk', k: 'noSniff', label: 'Unable to sniff (use 20% collapse cut-off)' },
+      { t: 'chk', k: 'noSniff', label: 'Unable to sniff (quiet respiration, 20% cut-off)' },
+      { t: 'chk', k: 'ppv', label: 'Positive pressure ventilation (collapse not used)' },
+      { t: 'chk', k: 'hvCongest', label: 'Dilated hepatic veins with spontaneous contrast / flow reflux (IVC > 2.5 cm: RAP 20)' },
       { t: 'calc', k: 'ivc' },
-      Object.assign(sel('ivcCat', O.ivcCat, 'IVC / RAP', true), { hint: 'Indeterminate = normal IVC without collapse, or dilated IVC with collapse. RAP 20 also expects dilated hepatic veins with spontaneous contrast or flow reflux.' }),
-      num('tvEprime'),
-      num('hvSD', "Elevated RAP if: restrictive RV filling (very high TV E, small/absent A, E/A > 2, DecT < 120 ms, minimal respiratory variation); tricuspid E/e' > 6; hepatic vein S/D < 1."),
+      Object.assign(sel('ivcCat', O.ivcCat, 'IVC / RAP', true), { hint: 'ASE 2025. Indeterminate = normal IVC without collapse, or dilated IVC with collapse: secondary indices present = 15, absent = 3, unclear = 8. Ventilated: IVC <= 2.1 cm suggests RAP < 10.' }),
+      num('tvEprime'), num('hvSD'),
+      { t: 'chk', k: 'rvRestrictive', label: 'Restrictive RV filling (very high TV E, small/absent A, E/A > 2, DecT < 120 ms, minimal respiratory variation)' },
+      { t: 'chk', k: 'iasBulge', label: 'Interatrial septum bulging into LA throughout cycle' },
       { t: 'calc', k: 'rapSec' }
     ] },
     { title: 'Lungs', items: [
@@ -81,7 +84,9 @@
       num('mvDecT'),
       { t: 'ssel', k: 'mr', opts: O.mr, label: 'Regurgitation', noBlank: true },
       num('mvVTI', 'VTImitral/VTIlvot > 1.4 = severe MR.'), { t: 'calc', k: 'mr' },
-      { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, num('mvPHT'), num('mvMeanPG')
+      { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, num('mvPHT'),
+      num('mvMeanPG', 'MS by mean PG (EAE/ASE): < 5 mild, 5-10 moderate, > 10 severe. Flow and HR dependent; MVA is the primary criterion.'),
+      sel('msCat', O.msCat, 'MS by mean PG', true)
     ] },
     { title: 'Aortic Valve', items: [
       { t: 'ssel', k: 'ar', opts: O.ar, label: 'Regurgitation', noBlank: true }, num('arPHT'),
@@ -231,6 +236,7 @@
       if (d.tvEe != null) p.push(`Tricuspid E/e' ${f(d.tvEe, 1)}` + (d.tvEe > 6 ? ' (> 6, elevated RAP)' : ''));
       else if (d.tvEprime != null) p.push("Tricuspid E/e' needs TV E (Tricuspid section)");
       if (d.hvSD != null && d.hvSD < 1) p.push('HV S/D < 1, elevated RAP');
+      if (d.ivcWhy) p.push('Basis: ' + d.ivcWhy);
       return p.join('; ');
     }
     if (k === 'ivc') return `Collapsibility ${f(d.ivcCI, 0)}%, RAP est ${d.rap == null ? '-' : d.rap} mmHg`;

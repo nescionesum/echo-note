@@ -191,7 +191,7 @@
       resident: true, eduImages: true,
       quality: '', difficult: [], difficultOther: '', views: ['Apical', 'PS', 'SX', 'IVC'], purpose: true, sex: '',
       effusion: 'None', effSize: '', effQuality: '', effLocation: '', effLocationText: '',
-      lvFunction: '', myoDisease: false, noSniff: false,
+      lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
       rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
       mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
@@ -225,11 +225,8 @@
     tapseCat: ['Normal', 'Low'],
     rvWallCat: ['Normal RV free wall thickness is 3-4 mm', 'RV free wall thickening begins at 48 hours and can be 4-8 mm', 'Chronic RV free wall thickening is > 10 mm'],
     // ASE 2025 right heart guideline categories
-    ivcCat: ['IVC small, collapsed; RAP < 3 mmHg',
-      'IVC normal (<= 2.1 cm), collapse >= 50%; RAP 0-5 (3) mmHg',
-      'IVC indeterminate; RAP 5-10 (8) mmHg',
-      'IVC dilated (> 2.1 cm), collapse < 50%; RAP 10-20 (15) mmHg',
-      'IVC dilated (> 2.5 cm), collapse < 50%; RAP 20 mmHg'],
+    ivcCat: ['RAP < 3 mmHg (IVC small, collapsed)', 'RAP 0-5 (3) mmHg', 'RAP 5-10 (8) mmHg', 'RAP 10-20 (15) mmHg', 'RAP 20 mmHg'],
+    msCat: ['Mean PG < 5 mmHg: mild MS if present', 'Mean PG 5-10 mmHg: moderate MS', 'Mean PG > 10 mmHg: severe MS'],
     spapCat: ['sPAP <= 40; no pulmonary hypertension by TR estimate', 'sPAP > 40; mild pulmonary hypertension', 'sPAP > 50; moderate pulmonary hypertension', 'sPAP > 60; severe pulmonary hypertension'],
     side: ['None', 'Right', 'Left', 'Bilateral'],
     sliding: ['Present bilaterally', 'Absent right', 'Absent left', 'Absent bilaterally'],
@@ -243,6 +240,11 @@
   const RAP_OF_IVC = [3, 3, 8, 15, 20];
   // option text used before the 2025 categories, mapped to the new index
   const IVC_LEGACY = {
+    'IVC small, collapsed; RAP < 3 mmHg': 0,
+    'IVC normal (<= 2.1 cm), collapse >= 50%; RAP 0-5 (3) mmHg': 1,
+    'IVC indeterminate; RAP 5-10 (8) mmHg': 2,
+    'IVC dilated (> 2.1 cm), collapse < 50%; RAP 10-20 (15) mmHg': 3,
+    'IVC dilated (> 2.5 cm), collapse < 50%; RAP 20 mmHg': 4,
     'IVC < 2.1cm; >50% compression w/ sniff likely RAP 3 mmHg': 1,
     'IVC > 2.1cm; >50% compression w/ sniff likely RAP 8 mmHg': 2,
     'IVC < 2.1cm; <50% compression w/ sniff likely RAP 8 mmHg': 2,
@@ -268,18 +270,12 @@
     }
     // IVC
     if (d.ivcMax != null && d.ivcMin != null && d.ivcMax > 0) d.ivcCI = (d.ivcMax - d.ivcMin) / d.ivcMax * 100;
-    d.ivcAuto = null;
-    d.ivcCut = s.noSniff ? 20 : 50; // quiet breathing: 20% collapse cut-off
-    if (d.ivcMax != null && d.ivcCI != null) {
-      const big = d.ivcMax > 2.1, coll = d.ivcCI >= d.ivcCut;
-      d.ivcAuto = !big && coll ? 1 : big && !coll ? (d.ivcMax > 2.5 ? 4 : 3) : 2;
-    }
+    if (d.tvE != null && d.tvEprime) d.tvEe = d.tvE / d.tvEprime;
+    ivcRap(s, d);
     let ivcSel = d.ivcAuto;
     if (s.sel.ivcCat) ivcSel = s.sel.ivcCat in IVC_LEGACY ? IVC_LEGACY[s.sel.ivcCat] : OPT.ivcCat.indexOf(s.sel.ivcCat);
     d.ivcIdx = ivcSel == null || ivcSel < 0 ? null : ivcSel;
     d.rap = d.ivcIdx == null ? null : RAP_OF_IVC[d.ivcIdx];
-    // secondary RAP indices
-    if (d.tvE != null && d.tvEprime) d.tvEe = d.tvE / d.tvEprime;
     // MAP from SBP/DBP when not entered directly
     if (d.map == null && d.sbp != null && d.dbp != null) { d.map = (d.sbp + 2 * d.dbp) / 3; d.mapCalc = true; }
     // SVR
@@ -293,6 +289,42 @@
     // MR ratio
     if (d.mvVTI != null && d.lvotVTI) d.mrRatio = d.mvVTI / d.lvotVTI;
     return d;
+  }
+
+  // ASE 2025 right heart guideline, RAP algorithm (Figure 3, Table 4).
+  // Sets d.ivcAuto (index into OPT.ivcCat), d.ivcWhy (basis text), d.secPos/d.secNeg.
+  function ivcRap(s, d) {
+    d.ivcAuto = null; d.ivcWhy = '';
+    const pos = [], neg = [];
+    if (d.tvEe != null) (d.tvEe > 6 ? pos : neg).push(`tricuspid E/e' ${fmt(d.tvEe, 1)}`);
+    if (d.hvSD != null) (d.hvSD < 1 ? pos : neg).push(`HV S/D ${fmt(d.hvSD, 2)}`);
+    if (s.rvRestrictive) pos.push('restrictive RV filling');
+    if (s.iasBulge) pos.push('interatrial septum bulging into LA');
+    if (s.ra === 'RA dilated') pos.push('RA enlargement');
+    d.secPos = pos; d.secNeg = neg;
+    // indeterminate: positive -> 15, TV E/e' and HV S/D both normal and nothing positive -> 3, else 8
+    const resolve = why => {
+      if (pos.length) { d.ivcAuto = 3; d.ivcWhy = `${why}; secondary indices present (${pos.join(', ')}): upgraded`; }
+      else if (d.tvEe != null && d.hvSD != null) { d.ivcAuto = 1; d.ivcWhy = `${why}; secondary indices absent (${neg.join(', ')}): downgraded`; }
+      else { d.ivcAuto = 2; d.ivcWhy = why + (neg.length ? `; secondary indices unclear (${neg.join(', ')} normal)` : '; secondary indices not assessed'); }
+    };
+    if (d.ivcMax == null) return;
+    const big = d.ivcMax > 2.1, size = big ? `IVC ${fmt(d.ivcMax, 1)} cm (> 2.1)` : `IVC ${fmt(d.ivcMax, 1)} cm (<= 2.1)`;
+    if (s.ppv) return resolve(size + ', positive pressure ventilation (collapse not used)');
+    if (d.ivcCI == null) return;
+    const ci = fmt(d.ivcCI, 0) + '%';
+    const congest = big && d.ivcMax > 2.5 && s.hvCongest;
+    if (s.noSniff) { // quiet respiration, 20% cut-off
+      const coll = d.ivcCI >= 20, b = `${size}, ${ci} variation with quiet respiration (${coll ? '>=' : '<'} 20%)`;
+      if (!big) { d.ivcAuto = coll ? 1 : 2; d.ivcWhy = b; }
+      else if (coll) { d.ivcAuto = 2; d.ivcWhy = b; }
+      else { d.ivcAuto = congest ? 4 : 3; d.ivcWhy = b + (congest ? ', dilated hepatic veins with stagnant flow/reflux' : ''); }
+      return;
+    }
+    const coll = d.ivcCI >= 50, b = `${size}, ${ci} collapse with sniff (${coll ? '>=' : '<'} 50%)`;
+    if (!big && coll) { d.ivcAuto = 1; d.ivcWhy = b; }
+    else if (big && !coll) { d.ivcAuto = congest ? 4 : 3; d.ivcWhy = b + (congest ? ', dilated hepatic veins with spontaneous contrast/reflux' : ''); }
+    else resolve(b + ': indeterminate');
   }
 
   // auto categories; returns option text or ''
@@ -309,6 +341,7 @@
     if (d.tapse != null) a.tapseCat = d.tapse < 17 ? 'Low' : 'Normal';
     if (d.rvWall != null) a.rvWallCat = d.rvWall <= 5 ? OPT.rvWallCat[0] : d.rvWall <= 10 ? OPT.rvWallCat[1] : OPT.rvWallCat[2];
     if (d.ivcAuto != null) a.ivcCat = OPT.ivcCat[d.ivcAuto];
+    if (d.mvMeanPG != null) a.msCat = d.mvMeanPG > 10 ? OPT.msCat[2] : d.mvMeanPG >= 5 ? OPT.msCat[1] : OPT.msCat[0];
     if (d.spap != null) a.spapCat = d.spap > 60 ? OPT.spapCat[3] : d.spap > 50 ? OPT.spapCat[2] : d.spap > 40 ? OPT.spapCat[1] : OPT.spapCat[0];
     const dia = s.guideline === '2025' ? dia2025(s, d) : dia2016(s, d);
     a.grade = dia.grade;
@@ -521,6 +554,7 @@
     // IVC
     if (P('ivcCat') || d.ivcMax != null) {
       o.push(I + 'IVC: ' + (P('ivcCat') || ''));
+      push(!s.sel.ivcCat && d.ivcWhy, I2 + 'Basis: ' + d.ivcWhy + '.');
       push(d.ivcMax != null, I2 + `IVC Max: ${val('ivcMax')} cm`);
       push(d.ivcMin != null, I2 + `IVC Min: ${val('ivcMin')} cm`);
       push(d.ivcCI != null, I2 + `CI: ${fmt(d.ivcCI, 0)}%` + (s.noSniff ? ' (quiet breathing, 20% cut-off)' : ''));
@@ -548,7 +582,7 @@
     push(mr.filter(Boolean).length, I2 + mr.filter(Boolean).join(' '));
     let ms = s.ms + '.';
     if (d.mvPHT != null) ms += ` PHT ${val('mvPHT')} ms`;
-    if (d.mvMeanPG != null) ms += ` Mean PG ${val('mvMeanPG')} mmHg`;
+    if (d.mvMeanPG != null) ms += ` Mean PG ${val('mvMeanPG')} mmHg` + (P('msCat') ? ` (${P('msCat').replace(/^Mean PG [^:]*: /, '')})` : '');
     o.push(I2 + ms);
     // Aortic
     o.push(I + 'Aortic Valve:');
