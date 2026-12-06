@@ -120,7 +120,7 @@ const tp = C.newStudy(); tp.effusion = 'Present'; tp.effSize = 'moderate (10-20m
 note = C.buildNote(tp);
 assert.ok(/Suggestive of tamponade: No$/m.test(note), 'tamponade default No');
 assert.ok(/- There was a moderate pericardial effusion \(no findings suggestive of pericardial tamponade\)/.test(note));
-tp.tamponade = 'Yes'; tp.tampFor = [C.OPT.tampFor[0], C.OPT.tampFor[2], C.OPT.tampFor[1]];
+tp.tamponade = 'Yes'; tp.tampFor = [C.OPT.tampFor[0], C.OPT.tampFor[1], C.OPT.tampFor[2]];
 note = C.buildNote(tp);
 assert.ok(/- There was a moderate pericardial effusion \(findings suggestive of pericardial tamponade include: swinging heart, RVdC, RAsC\)/.test(note), note);
 assert.ok(/Suggestive of tamponade: Yes \(swinging heart, RVdC, RAsC\)/.test(note));

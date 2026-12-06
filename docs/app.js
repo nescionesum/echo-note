@@ -37,7 +37,7 @@
       { t: 'txt', k: 'effLocationText', label: 'Location (free text)', when: s => s.effusion === 'Present' },
       { t: 'ssel', k: 'tamponade', opts: O.tamponade, label: 'Suggestive of tamponade', noBlank: true, when: s => s.effusion === 'Present' },
       { t: 'multi', k: 'tampFor', opts: O.tampFor, label: 'Supports tamponade', when: s => s.effusion === 'Present',
-        hint: 'RAsC is early and sensitive; specificity rises when collapse lasts > 1/3 of the cycle. RVdC is less sensitive, more specific. Plethoric IVC is ~97% sensitive, poorly specific; a collapsing IVC argues strongly against tamponade. Inflow variation: MV E > 25-30%, TV E > 40-60%. Clinical diagnosis; echo findings support it.' },
+        hint: 'Chamber collapse (RVdC, RAsC) is more sensitive and specific than inflow variation. RVdC: confirm it is diastole (TV open), not RV contraction. RAsC: during ventricular systole; > 1/3 of cycle is more specific. Plethoric IVC in > 95%; normal or small IVC possible in low-pressure tamponade (hypovolemia). Inflow variation thresholds vary: MV E > 25-30%, TV E > 40-60%; PPV may reduce variation. Size does not correlate with tamponade (small, rapid effusions in trauma). Beware epicardial fat pad. Supportive pattern: effusion + elevated RAP (IVC/HV) + small LV in systole and diastole. Definitive confirmation is improvement after pericardiocentesis.' },
       { t: 'multi', k: 'tampAgainst', opts: O.tampAgainst, label: 'Against tamponade', when: s => s.effusion === 'Present' },
       { t: 'calc', k: 'tamp', when: s => s.effusion === 'Present' }
     ] },
@@ -257,8 +257,9 @@
       if (d.ivcWhy) p.push('Basis: ' + d.ivcWhy);
       return p.join('; ');
     }
-    if (k === 'tamp') return d.ivcMax == null ? 'IVC section: no IVC measurement' :
-      `IVC section: max ${f(d.ivcMax, 1)} cm, collapse ${f(d.ivcCI, 0)}%` + (d.ivcMax > 2.1 && d.ivcCI != null && d.ivcCI < 50 ? ' (plethoric)' : '');
+    if (k === 'tamp') return (d.ivcMax == null ? 'IVC: not measured' :
+      `IVC: max ${f(d.ivcMax, 1)} cm, collapse ${f(d.ivcCI, 0)}%` + (d.ivcMax > 2.1 && d.ivcCI != null && d.ivcCI < 50 ? ' (plethoric)' : '')) +
+      '; ' + (d.lvotVTI == null ? 'LVOT VTI: not measured' : `LVOT VTI ${f(d.lvotVTI, 1)} cm` + (d.lvotVTI < 18 ? ' (low)' : ''));
     if (k === 'ivc') return `Collapsibility ${f(d.ivcCI, 0)}%, RAP est ${d.rap == null ? '-' : d.rap} mmHg`;
     if (k === 'tr') return `TR PG ${f(d.trGrad, 0)} mmHg, sPAP ${f(d.spap, 0)} mmHg`;
     if (k === 'as') return `DI ${f(d.avDI, 2)}` + (d.avDIcalc ? ' (LVOT VTI / AV VTI)' : d.avDI == null && d.avVTI != null && !d.lvotVTI ? ' (enter LVOT VTI)' : '');
