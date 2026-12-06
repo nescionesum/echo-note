@@ -28,7 +28,8 @@ Turns photos of the GE Venue measurement report into a POCUS cardiac/IVC/lung no
 | TAPSE | Low if < 17 mm |
 | RV S' | Low if < 10 cm/s |
 | RV free wall | <= 5 mm normal, 5-10 mm acute, > 10 mm chronic |
-| IVC | 2.1 cm and 50% collapse; RAP 3 / 8 / 8 / 15 |
+| IVC / RAP (ASE 2025) | <= 2.1 cm and >= 50% collapse: 3; dilated > 2.1 cm and < 50%: 15; > 2.5 cm and < 50%: 20; other combinations indeterminate: 8. Small/collapsed (< 3) is manual. 20% cut-off when unable to sniff |
+| Secondary RAP indices | Tricuspid E/e' > 6 and hepatic vein S/D < 1 flagged in the IVC section; restrictive RV filling listed in the hint |
 | MAP | Entered directly, or (SBP + 2 x DBP) / 3 when left blank and SBP/DBP entered |
 | SVR | 80 x (MAP - CVP) / CO; CVP defaults to RAP estimate; < 700 low, > 1500 high |
 | VTImitral/VTIlvot | Calculated from MV VTI and LVOT VTI; > 1.4 = severe MR (form hint only) |

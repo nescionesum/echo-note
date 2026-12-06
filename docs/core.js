@@ -41,6 +41,8 @@
     trVmax:    { label: 'TR Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^trvmax/, /^trmaxvel/, /^trvel/, /^trv$/] },
     trPG:      { label: 'TR max PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^trmaxpg/, /^trpg/] },
     tvE:       { label: 'TV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tvevel/, /^tve$/] },
+    tvEprime:  { label: "TV e' (RV lateral)", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tve'/, /^rve'/, /^tvlate'/] },
+    hvSD:      { label: 'Hepatic vein S/D', unit: '', kind: 'raw', dp: 2, pats: [/^hvs\/d/] },
     rvotVTI:   { label: 'RVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^rvotvti/] },
     mvVTI:     { label: 'MV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^mvvti/] },
     mvPHT:     { label: 'MV PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
@@ -189,7 +191,7 @@
       resident: true, eduImages: true,
       quality: '', difficult: [], difficultOther: '', views: ['Apical', 'PS', 'SX', 'IVC'], purpose: true, sex: '',
       effusion: 'None', effSize: '', effQuality: '', effLocation: '', effLocationText: '',
-      lvFunction: '', myoDisease: false,
+      lvFunction: '', myoDisease: false, noSniff: false,
       rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
       mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
@@ -222,8 +224,12 @@
     rvFunction: ['grossly normal', 'mildly reduced', 'severely reduced'],
     tapseCat: ['Normal', 'Low'],
     rvWallCat: ['Normal RV free wall thickness is 3-4 mm', 'RV free wall thickening begins at 48 hours and can be 4-8 mm', 'Chronic RV free wall thickening is > 10 mm'],
-    ivcCat: ['IVC < 2.1cm; >50% compression w/ sniff likely RAP 3 mmHg', 'IVC > 2.1cm; >50% compression w/ sniff likely RAP 8 mmHg',
-      'IVC < 2.1cm; <50% compression w/ sniff likely RAP 8 mmHg', 'IVC > 2.1cm; <50% compression with sniff likely RAP 15 mmHg'],
+    // ASE 2025 right heart guideline categories
+    ivcCat: ['IVC small, collapsed; RAP < 3 mmHg',
+      'IVC normal (<= 2.1 cm), collapse >= 50%; RAP 0-5 (3) mmHg',
+      'IVC indeterminate; RAP 5-10 (8) mmHg',
+      'IVC dilated (> 2.1 cm), collapse < 50%; RAP 10-20 (15) mmHg',
+      'IVC dilated (> 2.5 cm), collapse < 50%; RAP 20 mmHg'],
     spapCat: ['sPAP <= 40; no pulmonary hypertension by TR estimate', 'sPAP > 40; mild pulmonary hypertension', 'sPAP > 50; moderate pulmonary hypertension', 'sPAP > 60; severe pulmonary hypertension'],
     side: ['None', 'Right', 'Left', 'Bilateral'],
     sliding: ['Present bilaterally', 'Absent right', 'Absent left', 'Absent bilaterally'],
@@ -234,7 +240,14 @@
     la: ['No obvious LA dilation', 'LA dilated'], ra: ['No obvious RA dilation', 'RA dilated'],
     effusion: ['None', 'Present']
   };
-  const RAP_OF_IVC = [3, 8, 8, 15];
+  const RAP_OF_IVC = [3, 3, 8, 15, 20];
+  // option text used before the 2025 categories, mapped to the new index
+  const IVC_LEGACY = {
+    'IVC < 2.1cm; >50% compression w/ sniff likely RAP 3 mmHg': 1,
+    'IVC > 2.1cm; >50% compression w/ sniff likely RAP 8 mmHg': 2,
+    'IVC < 2.1cm; <50% compression w/ sniff likely RAP 8 mmHg': 2,
+    'IVC > 2.1cm; <50% compression with sniff likely RAP 15 mmHg': 3
+  };
 
   // ---------- calculations ----------
   function compute(s) {
@@ -256,13 +269,17 @@
     // IVC
     if (d.ivcMax != null && d.ivcMin != null && d.ivcMax > 0) d.ivcCI = (d.ivcMax - d.ivcMin) / d.ivcMax * 100;
     d.ivcAuto = null;
+    d.ivcCut = s.noSniff ? 20 : 50; // quiet breathing: 20% collapse cut-off
     if (d.ivcMax != null && d.ivcCI != null) {
-      const big = d.ivcMax > 2.1, coll = d.ivcCI > 50;
-      d.ivcAuto = coll ? (big ? 1 : 0) : (big ? 3 : 2);
+      const big = d.ivcMax > 2.1, coll = d.ivcCI >= d.ivcCut;
+      d.ivcAuto = !big && coll ? 1 : big && !coll ? (d.ivcMax > 2.5 ? 4 : 3) : 2;
     }
-    const ivcSel = s.sel.ivcCat ? OPT.ivcCat.indexOf(s.sel.ivcCat) : d.ivcAuto;
+    let ivcSel = d.ivcAuto;
+    if (s.sel.ivcCat) ivcSel = s.sel.ivcCat in IVC_LEGACY ? IVC_LEGACY[s.sel.ivcCat] : OPT.ivcCat.indexOf(s.sel.ivcCat);
     d.ivcIdx = ivcSel == null || ivcSel < 0 ? null : ivcSel;
     d.rap = d.ivcIdx == null ? null : RAP_OF_IVC[d.ivcIdx];
+    // secondary RAP indices
+    if (d.tvE != null && d.tvEprime) d.tvEe = d.tvE / d.tvEprime;
     // MAP from SBP/DBP when not entered directly
     if (d.map == null && d.sbp != null && d.dbp != null) { d.map = (d.sbp + 2 * d.dbp) / 3; d.mapCalc = true; }
     // SVR
@@ -506,7 +523,9 @@
       o.push(I + 'IVC: ' + (P('ivcCat') || ''));
       push(d.ivcMax != null, I2 + `IVC Max: ${val('ivcMax')} cm`);
       push(d.ivcMin != null, I2 + `IVC Min: ${val('ivcMin')} cm`);
-      push(d.ivcCI != null, I2 + `CI: ${fmt(d.ivcCI, 0)}%`);
+      push(d.ivcCI != null, I2 + `CI: ${fmt(d.ivcCI, 0)}%` + (s.noSniff ? ' (quiet breathing, 20% cut-off)' : ''));
+      push(d.tvEe != null, I2 + `Tricuspid E/e' ${fmt(d.tvEe, 1)}`);
+      push(d.hvSD != null, I2 + `Hepatic vein S/D ${val('hvSD')}`);
     }
 
     // Lungs
@@ -567,7 +586,7 @@
     // Summary
     o.push('Summary:');
     if (s.summary && s.summary.trim()) s.summary.trim().split(/\n+/).forEach(l => o.push('- ' + l.trim()));
-    const plump = d.ivcIdx === 3 || (d.ivcMax != null && d.ivcMax > 2.1 && d.ivcCI != null && d.ivcCI < 50);
+    const plump = d.ivcIdx >= 3 || (d.ivcMax != null && d.ivcMax > 2.1 && d.ivcCI != null && d.ivcCI < 50);
     if (s.blines === 'None' && !plump) o.push('- There were no obvious signs of fluid overload (B-lines, plump IVC)');
     else {
       const f = [];

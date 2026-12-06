@@ -61,7 +61,15 @@
       num('rvWall'), sel('rvWallCat', O.rvWallCat, 'Wall category', true),
       num('rvS', "RV S': >=10 cm/s normal, <10 cm/s abnormal."), sel('sCat', O.sCat, "S' category", true)
     ] },
-    { title: 'IVC', items: [num('ivcMax'), num('ivcMin'), { t: 'calc', k: 'ivc' }, sel('ivcCat', O.ivcCat, 'IVC / RAP', true)] },
+    { title: 'IVC', items: [
+      num('ivcMax'), num('ivcMin'),
+      { t: 'chk', k: 'noSniff', label: 'Unable to sniff (use 20% collapse cut-off)' },
+      { t: 'calc', k: 'ivc' },
+      Object.assign(sel('ivcCat', O.ivcCat, 'IVC / RAP', true), { hint: 'Indeterminate = normal IVC without collapse, or dilated IVC with collapse. RAP 20 also expects dilated hepatic veins with spontaneous contrast or flow reflux.' }),
+      num('tvEprime'),
+      num('hvSD', "Elevated RAP if: restrictive RV filling (very high TV E, small/absent A, E/A > 2, DecT < 120 ms, minimal respiratory variation); tricuspid E/e' > 6; hepatic vein S/D < 1."),
+      { t: 'calc', k: 'rapSec' }
+    ] },
     { title: 'Lungs', items: [
       { t: 'ssel', k: 'pleuralR', opts: O.pleuralSize, label: 'Pleural effusion, right', noBlank: true },
       { t: 'ssel', k: 'pleuralL', opts: O.pleuralSize, label: 'Pleural effusion, left', noBlank: true },
@@ -218,6 +226,13 @@
   function calcText(k, ctx) {
     const d = ctx.d; const f = (x, n) => (x == null ? '-' : Number(x).toFixed(n));
     if (k === 'co') return (d.mapCalc ? `MAP ${f(d.map, 0)} mmHg (from BP), ` : '') + `SV ${f(d.sv, 0)} mL, CO ${f(d.co, 1)} L/min, SVR ${f(d.svr, 0)}` + (d.cvp == null && d.rap != null ? ` (CVP = RAP est ${d.rap})` : '');
+    if (k === 'rapSec') {
+      const p = [];
+      if (d.tvEe != null) p.push(`Tricuspid E/e' ${f(d.tvEe, 1)}` + (d.tvEe > 6 ? ' (> 6, elevated RAP)' : ''));
+      else if (d.tvEprime != null) p.push("Tricuspid E/e' needs TV E (Tricuspid section)");
+      if (d.hvSD != null && d.hvSD < 1) p.push('HV S/D < 1, elevated RAP');
+      return p.join('; ');
+    }
     if (k === 'ivc') return `Collapsibility ${f(d.ivcCI, 0)}%, RAP est ${d.rap == null ? '-' : d.rap} mmHg`;
     if (k === 'tr') return `TR PG ${f(d.trGrad, 0)} mmHg, sPAP ${f(d.spap, 0)} mmHg`;
     if (k === 'mr') return `VTImitral/VTIlvot ${f(d.mrRatio, 2)}` + (d.mvVTI != null && !d.lvotVTI ? ' (enter LVOT VTI)' : '');

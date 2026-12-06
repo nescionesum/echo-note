@@ -56,3 +56,17 @@ const bp = C.newStudy(); Object.assign(bp.v, { sbp: 120, dbp: 60 });
 assert.strictEqual(C.compute(bp).map, 80, 'MAP from BP');
 bp.v.map = 70; assert.strictEqual(C.compute(bp).map, 70, 'direct MAP wins');
 console.log('MAP tests passed');
+
+// IVC -> RAP (ASE 2025)
+const ivc = (max, min, noSniff) => { const x = C.newStudy(); x.noSniff = !!noSniff; Object.assign(x.v, { ivcMax: max, ivcMin: min }); return C.compute(x).rap; };
+assert.strictEqual(ivc(1.8, 0.8), 3, 'normal, collapsing');
+assert.strictEqual(ivc(1.8, 1.5), 8, 'normal, not collapsing = indeterminate');
+assert.strictEqual(ivc(2.4, 1.0), 8, 'dilated, collapsing = indeterminate');
+assert.strictEqual(ivc(2.3, 2.1), 15, 'dilated > 2.1');
+assert.strictEqual(ivc(2.8, 2.6), 20, 'dilated > 2.5');
+assert.strictEqual(ivc(1.8, 1.4, true), 3, 'no sniff: 22% >= 20%');
+const leg = C.newStudy(); leg.sel.ivcCat = 'IVC > 2.1cm; <50% compression with sniff likely RAP 15 mmHg';
+assert.strictEqual(C.compute(leg).rap, 15, 'legacy selection');
+const tv = C.newStudy(); Object.assign(tv.v, { tvE: 70, tvEprime: 10, ivcMax: 2 }); assert.strictEqual(C.compute(tv).tvEe, 7);
+assert.strictEqual(ivc(1.8, 1.5, false), 8, 'sniff: 17% < 50%');
+console.log('IVC tests passed');
