@@ -536,9 +536,9 @@
     if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s (>100 = severe)`);
     // LA / RA
     o.push(I + 'LA');
-    o.push(I + s.la + '.' + (d.lavi != null ? ` LAVI ${val('lavi')} mL/m2` : ''));
+    o.push(I2 + s.la + '.' + (d.lavi != null ? ` LAVI ${val('lavi')} mL/m2` : ''));
     o.push(I + 'RA');
-    o.push(I + s.ra + '.');
+    o.push(I2 + s.ra + '.');
 
     // Summary
     o.push('Summary:');
