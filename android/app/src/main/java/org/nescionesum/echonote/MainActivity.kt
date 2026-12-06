@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.JavascriptInterface
@@ -23,7 +26,12 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.io.PrintWriter
+import java.io.StringWriter
 import kotlin.math.atan2
+
+private const val IDLE = "idle"
 
 class MainActivity : ComponentActivity() {
 
@@ -32,24 +40,70 @@ class MainActivity : ComponentActivity() {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     private val takePicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        crumb("camera returned ok=$ok")
         val path = pendingPath
         pendingPath = null
         val file = path?.let { File(it) }
-        if (ok && file != null && file.exists()) {
-            runOcr(listOf(Uri.fromFile(file))) { file.delete() }
+        if (ok && file != null && file.exists() && file.length() > 0) {
+            runOcr(listOf(providerUri(file))) { file.delete() }
         } else {
             file?.delete()
+            crumb(IDLE)
             js("EchoBridge.onCancel()")
         }
     }
 
     private val pickImages = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNullOrEmpty()) js("EchoBridge.onCancel()") else runOcr(uris) {}
+        crumb("gallery returned ${uris?.size ?: 0}")
+        if (uris.isNullOrEmpty()) { crumb(IDLE); js("EchoBridge.onCancel()") } else runOcr(uris) {}
     }
+
+    // ---- diagnostics: Java crashes are saved; a breadcrumb records the step in progress
+    // so a native crash (which cannot be caught) still shows where it happened. ----
+    private fun crumb(step: String) {
+        try { File(filesDir, "breadcrumb.txt").writeText(step) } catch (_: Throwable) {}
+    }
+
+    private fun installCrashHandler() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val sw = StringWriter(); e.printStackTrace(PrintWriter(sw))
+                File(filesDir, "crash.txt").writeText("Thread ${t.name}\n$sw")
+            } catch (_: Throwable) {}
+            prev?.uncaughtException(t, e)
+        }
+    }
+
+    private fun collectLastCrash(restored: Boolean): String {
+        val sb = StringBuilder()
+        try {
+            val c = File(filesDir, "crash.txt")
+            if (c.exists()) { sb.append(c.readText()); c.delete() }
+            val b = File(filesDir, "breadcrumb.txt")
+            if (b.exists()) {
+                val step = b.readText()
+                if (!restored && step.isNotBlank() && step != IDLE) {
+                    if (sb.isNotEmpty()) sb.append("\n")
+                    sb.append("Last step before the app closed: ").append(step)
+                }
+            }
+        } catch (_: Throwable) {}
+        if (sb.isNotEmpty()) {
+            sb.insert(0, "Echo Note ${packageManager.getPackageInfo(packageName, 0).versionName}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}\n")
+        }
+        if (!restored) crumb(IDLE)
+        return sb.toString()
+    }
+    private var lastCrash: String = ""
+
+    private fun providerUri(f: File): Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashHandler()
+        lastCrash = collectLastCrash(restored = savedInstanceState != null)
         pendingPath = savedInstanceState?.getString("pendingPath")
         clearOldPhotos()
 
@@ -102,15 +156,17 @@ class MainActivity : ComponentActivity() {
 
     /** OCR each image in turn; send lines with boxes to the page. Photos are never kept. */
     private fun runOcr(uris: List<Uri>, done: () -> Unit) {
-        if (uris.isEmpty()) { done(); return }
+        if (uris.isEmpty()) { crumb(IDLE); done(); return }
         val uri = uris.first()
+        crumb("decoding image")
         val image = try {
-            InputImage.fromFilePath(this, uri)
-        } catch (e: Exception) {
+            loadImage(uri)
+        } catch (e: Throwable) {
             js("EchoBridge.onError(${JSONObject.quote(e.message ?: "cannot open image")})")
             runOcr(uris.drop(1), done)
             return
         }
+        crumb("running OCR (ML Kit)")
         recognizer.process(image)
             .addOnSuccessListener { text ->
                 js("EchoBridge.onOcr(${toJson(text)})")
@@ -119,8 +175,34 @@ class MainActivity : ComponentActivity() {
                 js("EchoBridge.onError(${JSONObject.quote(e.message ?: "OCR failed")})")
             }
             .addOnCompleteListener {
+                crumb(IDLE)
                 runOcr(uris.drop(1), done)
             }
+    }
+
+    /** Decode at most ~2000 px on the long side and apply EXIF rotation, to keep memory low. */
+    private fun loadImage(uri: Uri): InputImage {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: throw IOException("cannot open image")
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+        if (maxDim <= 0) throw IOException("not an image")
+        var sample = 1
+        while (maxDim / (sample * 2) >= 2000) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            ?: throw IOException("cannot decode image")
+        val rotation = try {
+            contentResolver.openInputStream(uri)?.use {
+                when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                    else -> 0
+                }
+            } ?: 0
+        } catch (_: Throwable) { 0 }
+        return InputImage.fromBitmap(bmp, rotation)
     }
 
     private fun toJson(text: Text): String {
@@ -147,22 +229,29 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun capture() {
             runOnUiThread {
-                val f = File.createTempFile("ws", ".jpg", photoDir())
-                pendingPath = f.absolutePath
-                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                var f: File? = null
                 try {
-                    takePicture.launch(uri)
-                } catch (e: Exception) {
-                    f.delete(); pendingPath = null
-                    js("EchoBridge.onError(${JSONObject.quote("No camera app available")})")
+                    crumb("opening camera app")
+                    f = File.createTempFile("ws", ".jpg", photoDir())
+                    pendingPath = f.absolutePath
+                    takePicture.launch(providerUri(f))
+                } catch (e: Throwable) {
+                    f?.delete(); pendingPath = null; crumb(IDLE)
+                    js("EchoBridge.onError(${JSONObject.quote("Camera failed: " + (e.message ?: e.javaClass.simpleName))})")
                 }
             }
         }
 
         @JavascriptInterface
         fun pick() {
-            runOnUiThread { pickImages.launch("image/*") }
+            runOnUiThread {
+                try { crumb("opening gallery"); pickImages.launch("image/*") }
+                catch (e: Throwable) { crumb(IDLE); js("EchoBridge.onError(${JSONObject.quote("Gallery failed: " + (e.message ?: e.javaClass.simpleName))})") }
+            }
         }
+
+        @JavascriptInterface
+        fun lastCrash(): String { val s = lastCrash; lastCrash = ""; return s }
 
         @JavascriptInterface
         fun copy(text: String) {

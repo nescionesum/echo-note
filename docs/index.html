@@ -19,6 +19,11 @@
   </div>
 </header>
 <div id="toast" hidden></div>
+<div id="crashBox" hidden>
+  <strong>The app stopped unexpectedly last time.</strong> Copy this and send it to fix the problem.
+  <textarea id="crashText" readonly rows="6"></textarea>
+  <button id="btnCrashCopy">Copy report</button> <button id="btnCrashClose">Dismiss</button>
+</div>
 <main>
   <section id="formCol"></section>
   <section id="noteCol">

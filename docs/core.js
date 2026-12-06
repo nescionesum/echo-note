@@ -183,11 +183,11 @@
       v: {}, src: {}, sel: {},
       guideline: '2016',
       resident: true, eduImages: true,
-      quality: '', difficult: [], difficultOther: '', views: [],
-      effusion: 'None', effSize: '', effQuality: '', effLocation: '',
+      quality: '', difficult: [], difficultOther: '', views: ['Apical', 'PS', 'SX'], purpose: true, sex: '',
+      effusion: 'None', effSize: '', effQuality: '', effLocation: '', effLocationText: '',
       lvFunction: '', myoDisease: false,
       rvFunction: 'grossly normal',
-      pleural: 'None', blines: 'None', sliding: 'Present bilaterally',
+      pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
       mr: 'No obvious MR', ms: 'No obvious MS', ar: 'No obvious AR', as: 'No obvious AS',
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
       summary: '', extra: '',
@@ -199,15 +199,18 @@
   const OPT = {
     quality: ['GOOD', 'POOR'],
     difficult: ['Obesity', 'Lung Interference'],
-    views: ['Apical', 'PS', 'SX'],
+    views: ['Apical', 'PS', 'SX', 'IVC'],
+    sex: ['Female', 'Male'],
+    pleuralSize: ['None', 'Small', 'Moderate', 'Large'],
+    sCat: ['Normal', 'Low'],
     effSize: ['trivial (seen only in systole)', 'small (<10mm)', 'moderate (10-20mm)', 'large (>20mm)', 'very large (>25mm)'],
     effQuality: ['simple', 'loculated', 'hypoechoic', 'hyperechoic'],
-    effLocation: ['local', 'global'],
-    lvFunction: ['Normal', 'Low-Normal', 'Reduced', 'Severely Reduced'],
+    effLocation: ['local', 'global', 'Dependent on RV / hepatic border'],
+    lvFunction: ['Hyperdynamic (EF >70%)', 'Normal (EF 55-70%)', 'Low-Normal (EF 50-54%)', 'Reduced (EF 30-49%)', 'Severely Reduced (EF <30%)'],
     vtiCat: ['Normal', 'Low'],
     svrCat: ['<700 = Low SVR = Distributive Shock', '700-1500 = SVR within normal range', '>1500 = High SVR = Hypovolemia, Vasopressor use, Vasodilator needed'],
     epssCat: ['Normal', 'Abnormal'],
-    mapseCat: ['Normal', 'Reduced'],
+    mapseCat: ['Normal', 'Borderline', 'Reduced'],
     grade2016: ['Normal diastolic function', 'Grade 1: E/A<0.8+E<50, normal LAP',
       'Grade 2: E/A<0.8+E>50 or 0.8<E/A<2.0 and E/e\'>14 +/- TRmax>2.8 +/- LA Vol Ind>34; 2 or 3', 'Grade 3: E/A>2', 'Indeterminate'],
     grade2025: ['Normal diastolic function, normal LAP', 'Grade 1: impaired relaxation, normal LAP',
@@ -273,7 +276,11 @@
     if (d.lvotVTI != null) a.vtiCat = d.lvotVTI < 18 ? 'Low' : 'Normal';
     if (d.svr != null) a.svrCat = d.svr < 700 ? OPT.svrCat[0] : d.svr > 1500 ? OPT.svrCat[2] : OPT.svrCat[1];
     if (d.epss != null) a.epssCat = d.epss > 7 ? 'Abnormal' : 'Normal';
-    if (d.mapse != null) a.mapseCat = d.mapse < 10 ? 'Reduced' : 'Normal';
+    if (d.mapse != null) {
+      const nl = s.sex === 'Female' ? 12 : 14; // no sex given: use the stricter male cutoff
+      a.mapseCat = d.mapse < 8 ? 'Reduced' : d.mapse >= nl ? 'Normal' : 'Borderline';
+    }
+    if (d.rvS != null) a.sCat = d.rvS < 10 ? 'Low' : 'Normal';
     if (d.tapse != null) a.tapseCat = d.tapse < 17 ? 'Low' : 'Normal';
     if (d.rvWall != null) a.rvWallCat = d.rvWall <= 5 ? OPT.rvWallCat[0] : d.rvWall <= 10 ? OPT.rvWallCat[1] : OPT.rvWallCat[2];
     if (d.ivcAuto != null) a.ivcCat = OPT.ivcCat[d.ivcAuto];
@@ -427,7 +434,7 @@
     const diff = (s.difficult || []).concat(s.difficultOther ? [s.difficultOther] : []);
     push(diff.length, '- Technically difficult due to: ' + diff.join(', '));
     push((s.views || []).length, '- Views obtained/attempted: ' + s.views.join(', '));
-    o.push('- Main purpose of this study was to r/o obvious pathology requiring emergent intervention');
+    push(s.purpose !== false, '- Main purpose of this study was to r/o obvious pathology requiring emergent intervention.');
     push(s.eduImages, '- Other images obtained for educational reasons.');
     o.push('- Findings:');
 
@@ -436,7 +443,8 @@
       o.push(I + 'There was a pericardial effusion:');
       push(s.effSize, I2 + 'Measure size in end-diastole: ' + s.effSize);
       push(s.effQuality, I2 + 'Quality of effusion: ' + s.effQuality);
-      push(s.effLocation, I2 + 'Location of effusion: ' + s.effLocation);
+      const loc = [s.effLocation, (s.effLocationText || '').trim()].filter(Boolean).join('; ');
+      push(loc, I2 + 'Location of effusion: ' + loc);
     } else o.push(I + 'There was no obvious pericardial effusion.');
 
     // LV
@@ -448,7 +456,7 @@
     else if (d.sv != null) o.push(I2 + `SV: ${fmt(d.sv, 0)} mL`);
     if (d.svr != null) o.push(I2 + `SVR = 80 x (MAP ${fmt(d.map, 0)} - CVP ${fmt(d.cvpUsed, 0)}${d.cvp == null ? ' [RAP est]' : ''}) / (CO ${fmt(d.co, 1)}) = ${fmt(d.svr, 0)}` + (P('svrCat') ? ` (${P('svrCat')})` : ''));
     if (d.epss != null) o.push(I2 + `EPSS ${val('epss')} mm` + (P('epssCat') ? ` (${P('epssCat')})` : ''));
-    if (d.mapse != null) o.push(I2 + `MAPSE ${val('mapse')} mm` + (P('mapseCat') ? ` (${P('mapseCat')})` : ''));
+    if (d.mapse != null) o.push(I2 + `MAPSE ${val('mapse')} mm` + (P('mapseCat') ? ` (${P('mapseCat')})` : '') + ' [<8 mm abnormal; >=12 mm female / >=14 mm male normal]');
     push(d.mvE != null, I2 + `E-Wave ${val('mvE')} cm/s`);
     push(d.mvA != null, I2 + `A-Wave ${val('mvA')} cm/s`);
     push(d.mvEA != null, I2 + `E/A Ratio ${fmt(d.mvEA, 2)}`);
@@ -477,9 +485,9 @@
     // RV
     o.push(I + 'RV');
     push(s.rvFunction, I2 + 'Function ' + s.rvFunction);
-    if (d.tapse != null) o.push(I2 + `TAPSE ${val('tapse')} mm` + (P('tapseCat') ? ` (${P('tapseCat')})` : ''));
+    if (d.tapse != null) o.push(I2 + `TAPSE ${val('tapse')} mm` + (P('tapseCat') ? ` (${P('tapseCat')})` : '') + ' [>=17 mm normal, <17 mm abnormal]');
     if (d.rvWall != null) o.push(I2 + `RV Wall Thickness: ${val('rvWall')} mm` + (P('rvWallCat') ? ` (${P('rvWallCat')})` : ''));
-    push(d.rvS != null, I2 + `S' = ${val('rvS')} cm/s (normal 10+)`);
+    push(d.rvS != null, I2 + `S' = ${val('rvS')} cm/s` + (P('sCat') ? ` (${P('sCat')})` : '') + ' [>=10 cm/s normal, <10 abnormal]');
 
     // IVC
     if (P('ivcCat') || d.ivcMax != null) {
@@ -491,33 +499,37 @@
 
     // Lungs
     o.push(I + 'Lungs:');
-    o.push(I2 + (s.pleural === 'None' ? 'There was no obvious pleural effusion.' :
-      `There was a pleural effusion (${s.pleural.toLowerCase()}${s.pleural === 'Bilateral' ? '' : ' side'}).`));
+    const pe = [];
+    if (s.pleuralR && s.pleuralR !== 'None') pe.push(`a ${s.pleuralR.toLowerCase()} right pleural effusion`);
+    if (s.pleuralL && s.pleuralL !== 'None') pe.push(`a ${s.pleuralL.toLowerCase()} left pleural effusion`);
+    o.push(I2 + (pe.length ? `There was ${pe.join(' and ')}.` : 'There was no obvious pleural effusion.'));
+    if (s.pleuralText && s.pleuralText.trim()) o.push(I2 + s.pleuralText.trim());
     o.push(I2 + (s.blines === 'None' ? 'B-lines were not present anteriorly bilaterally at upper BLUE-point' :
       `B-lines were present anteriorly at upper BLUE-point (${s.blines.toLowerCase()}).`));
     o.push(I2 + (s.sliding === 'Present bilaterally' ? 'Bilateral anterior lung sliding bilaterally present at upper BLUE-point (no PTX)' :
       `Lung sliding ${s.sliding.toLowerCase()} at upper BLUE-point.`));
 
     // Mitral
-    o.push(I + 'Mitral');
+    o.push(I + 'Mitral Valve:');
     let mr = s.mr + '.';
     if (d.mrRatio != null) mr += ` VTImitral/VTIlvot ${fmt(d.mrRatio, 2)} (> 1.4 = severe)`;
     else mr += ' (VTImitral/VTIlvot > 1.4 = severe)';
-    o.push(I + mr);
+    o.push(I2 + mr);
     let ms = s.ms + '.';
     if (d.mvPHT != null) ms += ` PHT ${val('mvPHT')} ms`;
     if (d.mvMeanPG != null) ms += ` Mean PG ${val('mvMeanPG')} mmHg`;
-    o.push(I + ms);
+    o.push(I2 + ms);
     // Aortic
-    o.push(I + 'Aortic');
-    o.push(I + s.ar + '.' + (d.arPHT != null ? ` PHT ${val('arPHT')} ms` : ''));
+    o.push(I + 'Aortic Valve:');
+    o.push(I2 + s.ar + '.' + (d.arPHT != null ? ` PHT ${val('arPHT')} ms` : ''));
     let as = s.as + '.';
     if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
     if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
     as += ' (Vpeak>4, Mean PG>40 = severe)';
-    o.push(I + as);
+    o.push(I2 + as);
     // Tricuspid
-    o.push(I + 'Tricuspid');
+    o.push(I + 'Tricuspid Valve:');
+    if (d.trGrad == null && d.tvE == null) o.push(I2 + 'TR velocity not obtained.');
     if (d.trGrad != null) {
       o.push(I2 + `TRmax: ${fmt(d.trGrad, 0)} mmHg` + (d.trV != null ? ` (TR Vmax ${fmt(d.trV, 2)} m/s)` : ''));
       if (d.spap != null) o.push(I2 + `sPAP (TRmax PG + RAP ${fmt(d.rap, 0)}) = ${fmt(d.spap, 0)} mmHg.` + (P('spapCat') ? ' ' + P('spapCat') : ''));

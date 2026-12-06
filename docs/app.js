@@ -3,7 +3,7 @@
   'use strict';
   const C = window.EchoCore;
   const F = C.FIELDS, O = C.OPT;
-  const VERSION = '1.0';
+  const VERSION = '1.1';
   const LS_STUDY = 'echonote.study.v1', LS_CFG = 'echonote.cfg.v1';
   const isNative = !!window.Android;
   document.body.classList.toggle('isNative', isNative);
@@ -17,7 +17,7 @@
   let CFG = Object.assign({ owner: 'nescionesum', repo: 'echo-note', branch: 'data', slot: 'latest', token: '', pass: '' }, load(LS_CFG) || {});
 
   // ---------- form spec ----------
-  const num = k => ({ t: 'num', k });
+  const num = (k, hint) => ({ t: 'num', k, hint });
   const sel = (k, opts, label, auto) => ({ t: 'sel', k, opts, label, auto });
   const SPEC = [
     { title: 'Study', items: [
@@ -26,13 +26,15 @@
       { t: 'multi', k: 'difficult', opts: O.difficult, label: 'Technically difficult' },
       { t: 'txt', k: 'difficultOther', label: 'Other difficulty' },
       { t: 'multi', k: 'views', opts: O.views, label: 'Views' },
+      { t: 'chk', k: 'purpose', label: 'Purpose line (r/o obvious pathology requiring emergent intervention)' },
       { t: 'chk', k: 'eduImages', label: 'Other images for education' }
     ] },
     { title: 'Pericardium', items: [
       { t: 'radio', k: 'effusion', opts: O.effusion, label: 'Effusion' },
       { t: 'ssel', k: 'effSize', opts: O.effSize, label: 'Size', when: s => s.effusion === 'Present' },
       { t: 'ssel', k: 'effQuality', opts: O.effQuality, label: 'Quality', when: s => s.effusion === 'Present' },
-      { t: 'ssel', k: 'effLocation', opts: O.effLocation, label: 'Location', when: s => s.effusion === 'Present' }
+      { t: 'ssel', k: 'effLocation', opts: O.effLocation, label: 'Location', when: s => s.effusion === 'Present' },
+      { t: 'txt', k: 'effLocationText', label: 'Location (free text)', when: s => s.effusion === 'Present' }
     ] },
     { title: 'LV', items: [
       { t: 'ssel', k: 'lvFunction', opts: O.lvFunction, label: 'Function (gross)' },
@@ -41,7 +43,9 @@
       { t: 'calc', k: 'co' },
       sel('svrCat', O.svrCat, 'SVR category', true),
       num('epss'), sel('epssCat', O.epssCat, 'EPSS category', true),
-      num('mapse'), sel('mapseCat', O.mapseCat, 'MAPSE category', true)
+      { t: 'radio', k: 'sex', opts: O.sex, label: 'Sex (for MAPSE)' },
+      num('mapse', 'MAPSE: <8 mm definitely abnormal; >=12 mm (female) or >=14 mm (male) definitely normal; between = borderline.'),
+      sel('mapseCat', O.mapseCat, 'MAPSE category', true)
     ] },
     { title: 'Diastology', items: [
       num('mvE'), num('mvA'), num('mvEA'), num('ePrimeLat'), num('ePrimeSep'),
@@ -53,22 +57,31 @@
     ] },
     { title: 'RV', items: [
       { t: 'ssel', k: 'rvFunction', opts: O.rvFunction, label: 'Function' },
-      num('tapse'), sel('tapseCat', O.tapseCat, 'TAPSE category', true),
+      num('tapse', 'TAPSE: >=17 mm normal, <17 mm abnormal.'), sel('tapseCat', O.tapseCat, 'TAPSE category', true),
       num('rvWall'), sel('rvWallCat', O.rvWallCat, 'Wall category', true),
-      num('rvS')
+      num('rvS', "RV S': >=10 cm/s normal, <10 cm/s abnormal."), sel('sCat', O.sCat, "S' category", true)
     ] },
     { title: 'IVC', items: [num('ivcMax'), num('ivcMin'), { t: 'calc', k: 'ivc' }, sel('ivcCat', O.ivcCat, 'IVC / RAP', true)] },
     { title: 'Lungs', items: [
-      { t: 'ssel', k: 'pleural', opts: O.side, label: 'Pleural effusion', noBlank: true },
+      { t: 'ssel', k: 'pleuralR', opts: O.pleuralSize, label: 'Pleural effusion, right', noBlank: true },
+      { t: 'ssel', k: 'pleuralL', opts: O.pleuralSize, label: 'Pleural effusion, left', noBlank: true },
+      { t: 'txt', k: 'pleuralText', label: 'Pleural free text' },
       { t: 'ssel', k: 'blines', opts: O.side, label: 'B-lines (anterior)', noBlank: true },
       { t: 'ssel', k: 'sliding', opts: O.sliding, label: 'Lung sliding', noBlank: true }
     ] },
-    { title: 'Valves', items: [
-      { t: 'ssel', k: 'mr', opts: O.mr, label: 'Mitral regurg', noBlank: true }, num('mvVTI'),
-      { t: 'ssel', k: 'ms', opts: O.ms, label: 'Mitral stenosis', noBlank: true }, num('mvPHT'), num('mvMeanPG'),
-      { t: 'ssel', k: 'ar', opts: O.ar, label: 'Aortic regurg', noBlank: true }, num('arPHT'),
-      { t: 'ssel', k: 'as', opts: O.as, label: 'Aortic stenosis', noBlank: true }, num('avVmax'), num('avMeanPG'),
-      num('trVmax'), num('trPG'), { t: 'calc', k: 'tr' }, sel('spapCat', O.spapCat, 'sPAP category', true), num('tvE')
+    { title: 'Mitral Valve', items: [
+      { t: 'ssel', k: 'mr', opts: O.mr, label: 'Regurgitation', noBlank: true },
+      num('mvVTI', 'VTImitral/VTIlvot > 1.4 = severe MR.'),
+      { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, num('mvPHT'), num('mvMeanPG')
+    ] },
+    { title: 'Aortic Valve', items: [
+      { t: 'ssel', k: 'ar', opts: O.ar, label: 'Regurgitation', noBlank: true }, num('arPHT'),
+      { t: 'ssel', k: 'as', opts: O.as, label: 'Stenosis', noBlank: true },
+      num('avVmax', 'Severe AS: Vpeak > 4 m/s or mean PG > 40 mmHg.'), num('avMeanPG')
+    ] },
+    { title: 'Tricuspid Valve', items: [
+      num('trVmax'), num('trPG'), { t: 'calc', k: 'tr' }, sel('spapCat', O.spapCat, 'sPAP category', true),
+      num('tvE', 'Tricuspid E-wave > 100 cm/s = severe TR.')
     ] },
     { title: 'Atria', items: [
       { t: 'ssel', k: 'la', opts: O.la, label: 'LA', noBlank: true },
@@ -101,6 +114,7 @@
       const fs = el('fieldset', null, [el('legend', { text: sec.title })]);
       for (const it of sec.items) {
         const node = makeItem(it);
+        if (node && it.hint) node.el.appendChild(el('div', { cls: 'hint rowHint', text: it.hint }));
         if (node) fs.appendChild(node.el);
         if (node) refs.push(Object.assign({ it }, node));
       }
@@ -352,4 +366,16 @@
 
   build();
   refresh(true);
+
+  // Report a crash or interrupted step from the previous session (Android only).
+  try {
+    const crash = isNative && window.Android.lastCrash ? window.Android.lastCrash() : '';
+    if (crash) {
+      const box = document.getElementById('crashBox');
+      document.getElementById('crashText').value = crash;
+      box.hidden = false;
+      document.getElementById('btnCrashCopy').addEventListener('click', () => { window.Android.copy(crash); toast('Crash report copied'); });
+      document.getElementById('btnCrashClose').addEventListener('click', () => { box.hidden = true; });
+    }
+  } catch (e) { /* ignore */ }
 })();

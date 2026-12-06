@@ -52,3 +52,7 @@ input.assumed { background: var(--warn); }
   background: #222; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.3); white-space: pre-line; }
 #unmatched { font: 12px ui-monospace, monospace; padding-left: 18px; }
 .hide { display: none !important; }
+
+.rowHint { grid-column: 1 / -1; margin: 0 0 2px; }
+#crashBox { margin: 8px 12px 0; padding: 10px 12px; border: 1px solid var(--danger); border-radius: 10px; background: var(--card); font-size: 14px; }
+#crashBox textarea { width: 100%; margin: 6px 0; font: 11px ui-monospace, monospace; }
