@@ -183,7 +183,7 @@
       v: {}, src: {}, sel: {},
       guideline: '2016',
       resident: true, eduImages: true,
-      quality: '', difficult: [], difficultOther: '', views: ['Apical', 'PS', 'SX'], purpose: true, sex: '',
+      quality: '', difficult: [], difficultOther: '', views: ['Apical', 'PS', 'SX', 'IVC'], purpose: true, sex: '',
       effusion: 'None', effSize: '', effQuality: '', effLocation: '', effLocationText: '',
       lvFunction: '', myoDisease: false,
       rvFunction: 'grossly normal',
