@@ -596,7 +596,6 @@
     let as = s.as + '.';
     if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
     if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
-    as += ' (Vpeak>4, Mean PG>40 = severe)';
     o.push(I2 + as);
     // Tricuspid
     o.push(I + 'Tricuspid Valve:');
