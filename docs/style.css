@@ -13,16 +13,16 @@ body { margin: 0; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, s
 .title { font-weight: 700; }
 #mode { font-weight: 400; color: var(--muted); font-size: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.danger { color: var(--danger); }
 button:disabled { opacity: .5; }
 body:not(.isNative) .native { display: none; }
 main { display: grid; grid-template-columns: minmax(320px, 560px) 1fr; gap: 16px; padding: 12px; max-width: 1400px; margin: 0 auto; }
-@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 8px; } }
 fieldset { border: 1px solid var(--line); border-radius: 10px; background: var(--card); margin: 0 0 12px; padding: 8px 12px 10px; }
 legend { font-weight: 700; padding: 0 4px; }
-.row { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; padding: 4px 0; }
+.row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; }
 .row > label { color: var(--muted); font-size: 13px; }
 .row.full { grid-template-columns: 1fr; }
 .num { display: flex; gap: 6px; align-items: center; }
@@ -30,7 +30,7 @@ legend { font-weight: 700; padding: 0 4px; }
 .num .unit { color: var(--muted); font-size: 12px; min-width: 40px; }
 .num .src { font-size: 11px; color: var(--muted); }
 input, select, textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 100%; }
-select { width: 100%; }
+select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 input.ocr { background: var(--ocr); border-color: var(--ocrb); }
 input.assumed { background: var(--warn); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

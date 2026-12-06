@@ -297,16 +297,16 @@
   function dia2016(s, d) {
     const lines = []; const crit = [];
     const ee = eeInfo(d);
-    if (ee) crit.push({ name: `E/e' ${ee.site} ${fmt(ee.v)} (>${ee.cut})`, pos: ee.v > ee.cut });
+    if (ee) crit.push({ name: `E/e' ${ee.site} ${fmt(ee.v)} (positive if >${ee.cut})`, pos: ee.v > ee.cut });
     if (d.ePrimeSep != null || d.ePrimeLat != null) {
       const pos = (d.ePrimeSep != null && d.ePrimeSep < 7) || (d.ePrimeLat != null && d.ePrimeLat < 10);
       const parts = [];
-      if (d.ePrimeSep != null) parts.push(`septal e' ${fmt(d.ePrimeSep, 0)} (<7)`);
-      if (d.ePrimeLat != null) parts.push(`lateral e' ${fmt(d.ePrimeLat, 0)} (<10)`);
+      if (d.ePrimeSep != null) parts.push(`septal e' ${fmt(d.ePrimeSep, 0)} (positive if <7)`);
+      if (d.ePrimeLat != null) parts.push(`lateral e' ${fmt(d.ePrimeLat, 0)} (positive if <10)`);
       crit.push({ name: parts.join(', '), pos });
     }
-    if (d.trV != null) crit.push({ name: `TR ${fmt(d.trV, 1)} m/s (>2.8)`, pos: d.trV > 2.8 });
-    if (d.lavi != null) crit.push({ name: `LAVI ${fmt(d.lavi, 0)} (>34)`, pos: d.lavi > 34 });
+    if (d.trV != null) crit.push({ name: `TR ${fmt(d.trV, 1)} m/s (positive if >2.8)`, pos: d.trV > 2.8 });
+    if (d.lavi != null) crit.push({ name: `LAVI ${fmt(d.lavi, 0)} (positive if >34)`, pos: d.lavi > 34 });
     const missing = [];
     if (!ee) missing.push("E/e'"); if (d.ePrimeSep == null && d.ePrimeLat == null) missing.push("e'");
     if (d.trV == null) missing.push('TR velocity'); if (d.lavi == null) missing.push('LAVI');
@@ -370,7 +370,8 @@
     ];
     const known = main.filter(m => m.v !== null);
     const abn = known.filter(m => m.v);
-    lines.push('Primary: ' + (known.length ? known.map(m => m.t + (m.v ? ' abnormal' : ' normal')).join('; ') : 'none available') + '.');
+    const say = (t, v) => { const m = /^(.*) \(([^)]*)\)$/.exec(t); return m ? `${m[1]} ${v ? 'abnormal' : 'normal'} (abnormal if ${m[2]})` : `${t} ${v ? 'abnormal' : 'normal'}`; };
+    lines.push('Primary: ' + (known.length ? known.map(m => say(m.t, m.v)).join('; ') : 'none available') + '.');
     const miss = main.filter(m => m.v === null).map(m => m.n);
     if (miss.length) lines.push('Not obtained: ' + miss.join(', ') + '.');
 
@@ -391,7 +392,7 @@
     else {
       if (sup.length) {
         const sp = sup.filter(x => x.v);
-        lines.push('Additional: ' + sup.map(x => x.t + (x.v ? ' abnormal' : ' normal')).join('; ') + '.');
+        lines.push('Additional: ' + sup.map(x => say(x.t, x.v)).join('; ') + '.');
         lap = sp.length ? 'elevated' : 'normal';
         why = sp.length ? 'additional variable(s) abnormal' : 'additional variables normal';
       } else {
