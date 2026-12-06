@@ -39,6 +39,7 @@
     trVmax:    { label: 'TR Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^trvmax/, /^trmaxvel/, /^trvel/, /^trv$/] },
     trPG:      { label: 'TR max PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^trmaxpg/, /^trpg/] },
     tvE:       { label: 'TV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tvevel/, /^tve$/] },
+    rvotVTI:   { label: 'RVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^rvotvti/] },
     mvVTI:     { label: 'MV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^mvvti/] },
     mvPHT:     { label: 'MV PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
     mvMeanPG:  { label: 'MV mean PG', unit: 'mmHg', kind: 'raw', dp: 1, pats: [/^mvmeanpg/] },
@@ -188,7 +189,7 @@
       lvFunction: '', myoDisease: false,
       rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
-      mr: 'No obvious MR', ms: 'No obvious MS', ar: 'No obvious AR', as: 'No obvious AS',
+      mr: 'No obvious MR', ms: 'No obvious MS', ar: 'No obvious AR', as: 'No obvious AS', pr: 'No obvious PR',
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
       summary: '', extra: '',
       created: new Date().toISOString()
@@ -225,6 +226,7 @@
     sliding: ['Present bilaterally', 'Absent right', 'Absent left', 'Absent bilaterally'],
     mr: ['No obvious MR', 'MR present'], ms: ['No obvious MS', 'MS present'],
     ar: ['No obvious AR', 'AR present'], as: ['No obvious AS', 'AS present'],
+    pr: ['No obvious PR', 'PR present'],
     la: ['No obvious LA dilation', 'LA dilated'], ra: ['No obvious RA dilation', 'RA dilated'],
     effusion: ['None', 'Present']
   };
@@ -534,6 +536,10 @@
       else o.push(I2 + 'sPAP: RAP not estimated (no IVC assessment).');
     }
     if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s (>100 = severe)`);
+    // Pulmonic
+    o.push(I + 'Pulmonic Valve:');
+    o.push(I2 + (s.pr || 'No obvious PR') + '.');
+    push(d.rvotVTI != null, I2 + `RVOT VTI ${val('rvotVTI')} cm`);
     // LA / RA
     o.push(I + 'LA');
     o.push(I2 + s.la + '.' + (d.lavi != null ? ` LAVI ${val('lavi')} mL/m2` : ''));

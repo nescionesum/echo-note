@@ -83,6 +83,10 @@
       num('trVmax'), num('trPG'), { t: 'calc', k: 'tr' }, sel('spapCat', O.spapCat, 'sPAP category', true),
       num('tvE', 'Tricuspid E-wave > 100 cm/s = severe TR.')
     ] },
+    { title: 'Pulmonic Valve', items: [
+      { t: 'ssel', k: 'pr', opts: O.pr, label: 'Regurgitation', noBlank: true },
+      num('rvotVTI')
+    ] },
     { title: 'Atria', items: [
       { t: 'ssel', k: 'la', opts: O.la, label: 'LA', noBlank: true },
       { t: 'ssel', k: 'ra', opts: O.ra, label: 'RA', noBlank: true }
