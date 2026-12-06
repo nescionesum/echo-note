@@ -457,7 +457,7 @@
     else if (d.sv != null) o.push(I2 + `SV: ${fmt(d.sv, 0)} mL`);
     if (d.svr != null) o.push(I2 + `SVR = 80 x (MAP ${fmt(d.map, 0)} - CVP ${fmt(d.cvpUsed, 0)}${d.cvp == null ? ' [RAP est]' : ''}) / (CO ${fmt(d.co, 1)}) = ${fmt(d.svr, 0)}` + (P('svrCat') ? ` (${P('svrCat')})` : ''));
     if (d.epss != null) o.push(I2 + `EPSS ${val('epss')} mm` + (P('epssCat') ? ` (${P('epssCat')})` : ''));
-    if (d.mapse != null) o.push(I2 + `MAPSE ${val('mapse')} mm` + (P('mapseCat') ? ` (${P('mapseCat')})` : '') + ' [<8 mm abnormal; >=12 mm female / >=14 mm male normal]');
+    if (d.mapse != null) o.push(I2 + `MAPSE ${val('mapse')} mm` + (P('mapseCat') ? ` (${P('mapseCat')})` : ''));
     push(d.mvE != null, I2 + `E-Wave ${val('mvE')} cm/s`);
     push(d.mvA != null, I2 + `A-Wave ${val('mvA')} cm/s`);
     push(d.mvEA != null, I2 + `E/A Ratio ${fmt(d.mvEA, 2)}`);
