@@ -192,7 +192,7 @@
       guideline: '2016',
       resident: true, eduImages: true,
       quality: '', difficult: [], difficultOther: '', views: ['Apical', 'PS', 'SX', 'IVC'], purpose: true, sex: '',
-      effusion: 'None', effSize: '', effQuality: '', effLocation: '', effLocationText: '',
+      effusion: 'None', epiFat: false, effSize: '', effQuality: '', effLocation: '', effLocationText: '',
       tamponade: 'No', tampFor: [], tampAgainst: [],
       lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
       rvFunction: 'grossly normal',
@@ -555,6 +555,7 @@
       o.push(I2 + 'Suggestive of tamponade: ' + (yes ? 'Yes' : 'No') + (tf ? (yes ? ` (${tf})` : `. Isolated findings: ${tf}`) : ''));
       push(ta, I2 + 'Findings against tamponade: ' + ta);
     } else o.push(I + 'There was no obvious pericardial effusion.');
+    push(s.epiFat, I + 'Epicardial fat present.');
 
     // LV
     o.push(I + 'LV');

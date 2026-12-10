@@ -160,3 +160,9 @@ const pvr = C.parseOcr([{ lines: [
 assert.strictEqual(pvr.values.rvotVTI.v, 12.5, 'PV VTI');
 assert.deepStrictEqual(pvr.unmatched, []);
 console.log('PV VTI test passed');
+
+// Epicardial fat
+const ef = C.newStudy(); ef.epiFat = true;
+assert.ok(/no obvious pericardial effusion\.\n\s+Epicardial fat present\./.test(C.buildNote(ef)));
+assert.ok(!/Epicardial fat/.test(C.buildNote(C.newStudy())));
+console.log('epicardial fat test passed');
