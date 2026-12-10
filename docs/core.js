@@ -43,7 +43,7 @@
     tvE:       { label: 'TV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tvevel/, /^tve$/] },
     tvEprime:  { label: "TV e' (RV lateral)", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tve'/, /^rve'/, /^tvlate'/] },
     hvSD:      { label: 'Hepatic vein S/D', unit: '', kind: 'raw', dp: 2, pats: [/^hvs\/d/] },
-    rvotVTI:   { label: 'RVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^rvotvti/] },
+    rvotVTI:   { label: 'RVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^rvotvti/, /^pvvti/] },
     mvVTI:     { label: 'MV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^mvvti/] },
     mvPHT:     { label: 'MV PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
     mvMeanPG:  { label: 'MV mean PG', unit: 'mmHg', kind: 'raw', dp: 1, pats: [/^mvmeanpg/] },
@@ -117,7 +117,7 @@
     };
   }
   // Known labels on the GE report that are deliberately not used.
-  const IGNORE = [/^lvotvmean/, /^lvotmaxpg/, /^lvotmeanpg/, /^lvotenv/, /^mvdecslope/, /^mve\/avel/];
+  const IGNORE = [/^lvotvmean/, /^lvotmaxpg/, /^lvotmeanpg/, /^lvotenv/, /^mvdecslope/, /^mve\/avel/, /^pv(vmax|vmean|maxpg|meanpg|env)/];
   function matchField(label) {
     const c = compact(label);
     if (!c) return null;

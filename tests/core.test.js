@@ -150,3 +150,13 @@ pv.avBio = false; pv.avMech = true;
 assert.ok(/Mechanical aortic valve present\./.test(C.buildNote(pv)) && !/Bioprosthetic/.test(C.buildNote(pv)));
 assert.ok(!/aortic valve present/.test(C.buildNote(C.newStudy())));
 console.log('prosthetic AV tests passed');
+
+// GE pulmonic trace: PV VTI -> RVOT VTI; other PV rows ignored
+const pvr = C.parseOcr([{ lines: [
+  { t: 'PV Vmax', x: 195, y: 1185, w: 170, h: 40, a: 0 }, { t: '0.71 m/s', x: 668, y: 1185, w: 165, h: 40, a: 0 },
+  { t: 'PV maxPG', x: 195, y: 1285, w: 210, h: 40, a: 0 }, { t: '2.02 mmHg', x: 668, y: 1285, w: 220, h: 40, a: 0 },
+  { t: 'PV VTI', x: 200, y: 1440, w: 125, h: 40, a: 0 }, { t: '12.5 cm', x: 670, y: 1440, w: 150, h: 40, a: 0 },
+  { t: 'Av', x: 930, y: 1440, w: 60, h: 40, a: 0 }, { t: '12.5', x: 1130, y: 1440, w: 90, h: 40, a: 0 }] }]);
+assert.strictEqual(pvr.values.rvotVTI.v, 12.5, 'PV VTI');
+assert.deepStrictEqual(pvr.unmatched, []);
+console.log('PV VTI test passed');
