@@ -164,12 +164,14 @@
           changed(false);
         });
         const r = row(f.label, el('div', { cls: 'num' }, [inp, el('span', { cls: 'unit', text: f.unit }), src]));
-        return { el: r, update(full) {
+        return { el: r, update(full, ctx) {
           if (full || document.activeElement !== inp) inp.value = S.v[it.k] == null ? '' : String(S.v[it.k]);
-          const sr = S.src[it.k];
+          const calc = S.v[it.k] == null && ctx && ctx.d[it.k] != null ? Number(ctx.d[it.k]).toFixed(f.dp) : '';
+          inp.placeholder = calc;
+          const sr = calc ? 'calc' : S.src[it.k];
           inp.classList.toggle('ocr', sr === 'ocr' || sr === 'ocr?');
           inp.classList.toggle('assumed', sr === 'ocr?');
-          src.textContent = sr === 'ocr' ? 'OCR' : sr === 'ocr?' ? 'OCR, unit guessed' : '';
+          src.textContent = sr === 'ocr' ? 'OCR' : sr === 'ocr?' ? 'OCR, unit guessed' : sr === 'calc' ? 'calculated' : '';
         } };
       }
       case 'sel': case 'gradeSel': {

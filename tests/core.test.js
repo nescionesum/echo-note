@@ -129,3 +129,16 @@ assert.ok(/- There was a moderate pericardial effusion \(findings suggestive of 
 assert.ok(/Suggestive of tamponade: Yes \(swinging heart, RVdC, RAsC\)/.test(note));
 assert.ok(!/tamponade/.test(C.buildNote(C.newStudy())), 'no effusion: no tamponade text');
 console.log('tamponade tests passed');
+
+// GE Venue IVC 2D measurement page: "IVC Diam Min/Max" with value and m1 columns
+const ivcPage = { lines: [
+  { t: 'IVC Diam Min', x: 185, y: 880, w: 270, h: 40, a: 0 }, { t: '1.0 cm', x: 725, y: 880, w: 135, h: 40, a: 0 },
+  { t: 'Av', x: 985, y: 880, w: 60, h: 40, a: 0 }, { t: '1.0', x: 1185, y: 880, w: 90, h: 40, a: 0 },
+  { t: 'IVC Diam Max', x: 185, y: 935, w: 280, h: 40, a: 0 }, { t: '1.2 cm', x: 725, y: 935, w: 135, h: 40, a: 0 },
+  { t: 'Av', x: 985, y: 935, w: 60, h: 40, a: 0 }, { t: '1.2', x: 1185, y: 935, w: 90, h: 40, a: 0 },
+  { t: 'IVC CI', x: 185, y: 990, w: 120, h: 40, a: 0 }, { t: '0.17', x: 700, y: 990, w: 85, h: 40, a: 0 }] };
+const ri = C.parseOcr([ivcPage]);
+assert.strictEqual(ri.values.ivcMin.v, 1.0, 'IVC Diam Min');
+assert.strictEqual(ri.values.ivcMax.v, 1.2, 'IVC Diam Max');
+assert.strictEqual(C.parseOcr([{ lines: [{ t: 'IVC Diam Max 2.3 cm', x: 0, y: 0, w: 300, h: 20, a: 0 }] }]).values.ivcMax.v, 2.3);
+console.log('GE IVC page test passed');
