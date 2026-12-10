@@ -8,7 +8,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -16,9 +19,15 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.material.snackbar.Snackbar
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
@@ -97,11 +106,23 @@ class MainActivity : ComponentActivity() {
     }
     private var lastCrash: String = ""
 
+    // Page readiness (keeps the splash screen up until the web UI has rendered) and system bar insets in CSS px.
+    @Volatile private var pageReady = false
+    private var insetTop = 0f
+    private var insetBottom = 0f
+    private fun sendInsets() {
+        js("EchoBridge.setInsets($insetTop, $insetBottom)")
+    }
+
     private fun providerUri(f: File): Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val started = SystemClock.uptimeMillis()
+        splash.setKeepOnScreenCondition { !pageReady && SystemClock.uptimeMillis() - started < 2000 }
         installCrashHandler()
         lastCrash = collectLastCrash(restored = savedInstanceState != null)
         pendingPath = savedInstanceState?.getString("pendingPath")
@@ -112,6 +133,7 @@ class MainActivity : ComponentActivity() {
             .build()
 
         web = WebView(this)
+        web.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = false
@@ -126,6 +148,23 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(Intent.ACTION_VIEW, u))
                 return true
             }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                sendInsets()
+                pageReady = true
+            }
+        }
+        // Edge-to-edge: the page draws under the status and navigation bars and pads itself using
+        // these values. The keyboard (IME) is handled by padding the WebView so inputs stay visible.
+        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val d = resources.displayMetrics.density
+            insetTop = bars.top / d
+            insetBottom = if (ime.bottom > 0) 0f else bars.bottom / d
+            v.setPadding(bars.left, 0, bars.right, ime.bottom)
+            sendInsets()
+            WindowInsetsCompat.CONSUMED
         }
         web.addJavascriptInterface(Bridge(), "Android")
         setContentView(web)
@@ -227,6 +266,28 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface
+        fun ready() { pageReady = true }
+
+        @JavascriptInterface
+        fun haptic() {
+            runOnUiThread {
+                val c = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP
+                web.performHapticFeedback(c)
+            }
+        }
+
+        /** Material snackbar above the page's bottom bar; the optional Undo calls back into the page. */
+        @JavascriptInterface
+        fun snack(msg: String, undo: Boolean) {
+            runOnUiThread {
+                val sb = Snackbar.make(web, msg, if (undo) 6000 else Snackbar.LENGTH_SHORT)
+                if (undo) sb.setAction("Undo") { js("EchoBridge.onUndo()") }
+                sb.view.translationY = -(72 * resources.displayMetrics.density)
+                sb.show()
+            }
+        }
+
         @JavascriptInterface
         fun capture() {
             runOnUiThread {

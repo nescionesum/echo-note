@@ -42,12 +42,20 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: gradle -p android assembleRelease --no-daemon --stacktrace
 
+      - name: Keep branch build (not published)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoNote-branch-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
+
       - name: Unsigned-key notice
         if: env.KEYSTORE_PATH == ''
         run: echo "::warning::KEYSTORE_B64/KEYSTORE_PASSWORD secrets not set; built with a throwaway debug key and no release was published."
 
       - name: Publish release
-        if: env.KEYSTORE_PATH != ''
+        if: env.KEYSTORE_PATH != '' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
