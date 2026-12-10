@@ -142,3 +142,11 @@ assert.strictEqual(ri.values.ivcMin.v, 1.0, 'IVC Diam Min');
 assert.strictEqual(ri.values.ivcMax.v, 1.2, 'IVC Diam Max');
 assert.strictEqual(C.parseOcr([{ lines: [{ t: 'IVC Diam Max 2.3 cm', x: 0, y: 0, w: 300, h: 20, a: 0 }] }]).values.ivcMax.v, 2.3);
 console.log('GE IVC page test passed');
+
+// Prosthetic aortic valve
+const pv = C.newStudy(); pv.avBio = true;
+assert.ok(/Aortic Valve:\n\s+Bioprosthetic aortic valve present\./.test(C.buildNote(pv)));
+pv.avBio = false; pv.avMech = true;
+assert.ok(/Mechanical aortic valve present\./.test(C.buildNote(pv)) && !/Bioprosthetic/.test(C.buildNote(pv)));
+assert.ok(!/aortic valve present/.test(C.buildNote(C.newStudy())));
+console.log('prosthetic AV tests passed');

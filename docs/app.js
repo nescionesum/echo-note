@@ -95,6 +95,8 @@
       sel('msCat', O.msCat, 'MS by mean PG', true)
     ] },
     { title: 'Aortic Valve', items: [
+      { t: 'chk', k: 'avBio', label: 'Bioprosthetic aortic valve', excl: 'avMech' },
+      { t: 'chk', k: 'avMech', label: 'Mechanical aortic valve', excl: 'avBio' },
       { t: 'ssel', k: 'ar', opts: O.ar, label: 'Regurgitation', noBlank: true },
       num('arPHT', 'AR by PHT: > 500 ms mild, 200-500 ms moderate, < 200 ms severe.'),
       sel('arCat', O.arCat, 'AR by PHT', true),
@@ -224,7 +226,7 @@
       }
       case 'chk': {
         const i = el('input', { type: 'checkbox' });
-        i.addEventListener('change', () => { S[it.k] = i.checked; changed(false); });
+        i.addEventListener('change', () => { S[it.k] = i.checked; if (i.checked && it.excl) S[it.excl] = false; changed(!!it.excl); });
         return { el: row(null, el('label', { cls: 'chips' }, [el('label', null, [i, document.createTextNode(it.label)])]), true), update() { i.checked = !!S[it.k]; } };
       }
       case 'txt': case 'area': {

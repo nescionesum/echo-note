@@ -197,7 +197,7 @@
       lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
       rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
-      mac: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
+      mac: false, avBio: false, avMech: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
       summary: '', extra: '',
       created: new Date().toISOString()
@@ -634,6 +634,8 @@
     o.push(I2 + ms);
     // Aortic
     o.push(I + 'Aortic Valve:');
+    push(s.avBio, I2 + 'Bioprosthetic aortic valve present.');
+    push(s.avMech, I2 + 'Mechanical aortic valve present.');
     const ar = [regurg(s.ar, d.arPHT != null && 'Aortic regurgitation: present.')];
     if (d.arPHT != null) ar.push(`PHT ${val('arPHT')} ms` + (P('arCat') ? ` (${P('arCat').replace(/^PHT [^:]*: /, '')})` : ''));
     push(ar.filter(Boolean).length, I2 + ar.filter(Boolean).join(' '));
