@@ -26,7 +26,8 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
       </button>
       <div id="menu" class="menu" hidden>
-        <button id="mPost" title="Encrypt and post this study (Alt+P)">Post study</button>
+        <button id="mCopy" class="native">Copy note</button>
+        <button id="mPost" class="webOnly" title="Encrypt and post this study (Alt+P)">Post study</button>
         <button id="mLoad" class="narrowOnly">Load latest</button>
         <button id="mSettings">Settings</button>
         <hr>
@@ -80,7 +81,8 @@
   <button id="bCam" class="native"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo</button>
   <button id="bPick" class="native"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4"/></svg>Gallery</button>
   <button id="bLoad" class="webOnly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Load</button>
-  <button id="bCopy" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>Copy note</button>
+  <button id="bPost" class="primary native"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9m-5 5 5-5 5 5M5 4h14"/></svg>Post note</button>
+  <button id="bCopy" class="primary webOnly"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg>Copy note</button>
 </nav>
 
 <div id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>

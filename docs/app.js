@@ -589,7 +589,7 @@
     } catch (e) { noteBox.hidden = false; noteBox.select(); document.execCommand('copy'); setNoteMode(UI.noteMode); }
     haptic(); toast('Note copied');
   }
-  ['btnCopy', 'btnCopy2', 'bCopy'].forEach(id => $(id).addEventListener('click', copyNote));
+  ['btnCopy', 'btnCopy2', 'bCopy', 'mCopy'].forEach(id => $(id).addEventListener('click', copyNote));
 
   // ---------- overflow menu ----------
   const menu = $('menu');
@@ -664,7 +664,7 @@
     busy = false;
   }
   ['btnLoad', 'mLoad', 'bLoad'].forEach(id => $(id).addEventListener('click', loadLatest));
-  $('mPost').addEventListener('click', post);
+  ['mPost', 'bPost'].forEach(id => $(id).addEventListener('click', post));
 
   // ---------- settings ----------
   const cfgMap = { cfgPass: 'pass', cfgToken: 'token', cfgSlot: 'slot', cfgOwner: 'owner', cfgRepo: 'repo', cfgBranch: 'branch' };
