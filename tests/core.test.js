@@ -195,3 +195,10 @@ dd = C.compute(di); assert.ok(Math.abs(dd.avDI - 0.4) < 1e-9 && dd.avDIcalc === 
 assert.ok(/DI 0\.40 \(LVOT VTI 20\.0 \/ AV VTI 50\.0 cm\)/.test(C.buildNote(di)));
 di.v.avDI = 0.3; dd = C.compute(di); assert.ok(dd.avDI === 0.3 && !dd.avDIcalc);
 console.log('DI tests passed');
+
+// RV dilation (visual)
+const rd = C.newStudy();
+assert.ok(!/RV dilation/.test(C.buildNote(rd)));
+rd.rvDil = 'Moderate'; assert.ok(/Function grossly normal\n\s+Moderate RV dilation \(visual\)\./.test(C.buildNote(rd)));
+rd.rvDil = 'None'; assert.ok(/No RV dilation \(visual\)\./.test(C.buildNote(rd)));
+console.log('RV dilation tests passed');

@@ -197,7 +197,7 @@
       effusion: 'None', epiFat: false, effSize: '', effQuality: '', effLocation: '', effLocationText: '',
       tamponade: 'No', tampFor: [], tampAgainst: [],
       lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
-      rvFunction: 'grossly normal',
+      rvFunction: 'grossly normal', rvDil: '',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
       mac: false, avBio: false, avMech: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
@@ -233,6 +233,7 @@
     grade2025: ['Normal diastolic function, normal LAP', 'Grade 1: impaired relaxation, normal LAP',
       'Grade 2: impaired relaxation, mildly-moderately elevated LAP (E/A <2)', 'Grade 3: markedly elevated LAP, restrictive filling (E/A >=2)', 'Indeterminate'],
     rvFunction: ['grossly normal', 'mildly reduced', 'severely reduced'],
+    rvDil: ['None', 'Mild', 'Moderate', 'Severe'],
     tapseCat: ['Normal', 'Low'],
     rvWallCat: ['Normal RV free wall thickness is 3-4 mm', 'RV free wall thickening begins at 48 hours and can be 4-8 mm', 'Chronic RV free wall thickening is > 10 mm'],
     // ASE 2025 right heart guideline categories
@@ -606,6 +607,7 @@
     // RV
     o.push(I + 'RV');
     push(s.rvFunction, I2 + 'Function ' + s.rvFunction);
+    push(s.rvDil, I2 + (s.rvDil === 'None' ? 'No RV dilation (visual).' : `${s.rvDil} RV dilation (visual).`));
     if (d.tapse != null) o.push(I2 + `TAPSE ${val('tapse')} mm` + (P('tapseCat') ? ` (${P('tapseCat')})` : '') + ' [>=17 mm normal, <17 mm abnormal]');
     if (d.rvWall != null) o.push(I2 + `RV Wall Thickness: ${val('rvWall')} mm` + (P('rvWallCat') ? ` (${P('rvWallCat')})` : ''));
     push(d.rvS != null, I2 + `S' = ${val('rvS')} cm/s` + (P('sCat') ? ` (${P('sCat')})` : '') + ' [>=10 cm/s normal, <10 abnormal]');

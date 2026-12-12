@@ -69,6 +69,7 @@
     ] },
     { id: 'rv', title: 'RV', items: [
       { t: 'ssel', k: 'rvFunction', opts: O.rvFunction, label: 'Function' },
+      { t: 'ssel', k: 'rvDil', opts: O.rvDil, label: 'Dilation (visual)' },
       num('tapse', 'TAPSE: >=17 mm normal, <17 mm abnormal.'), sel('tapseCat', O.tapseCat, 'TAPSE category', true),
       num('rvWall'), sel('rvWallCat', O.rvWallCat, 'Wall category', true),
       num('rvS', "RV S': >=10 cm/s normal, <10 cm/s abnormal."), sel('sCat', O.sCat, "S' category", true)
@@ -418,7 +419,7 @@
         add(S.effusion === 'Present' && S.tamponade === 'Yes' ? 'tamponade' : '', true); add(S.epiFat ? 'epicardial fat' : ''); break;
       case 'lv': add(short(S.lvFunction)); add(d.co != null ? `CO ${fx(d.co, 1)}` : ''); add(d.lvotVTI != null ? `VTI ${fx(d.lvotVTI, 1)}` : '', d.lvotVTI < 18); break;
       case 'dia': { const g = S.sel.grade || a.grade; add(g ? short(g) : (d.mvE != null ? 'Grade: needs data' : '')); add(d.mvEA != null ? `E/A ${fx(d.mvEA, 2)}` : ''); break; }
-      case 'rv': add(S.rvFunction ? 'Function ' + S.rvFunction : ''); add(d.tapse != null ? `TAPSE ${fx(d.tapse, 0)}` : '', d.tapse < 17); break;
+      case 'rv': add(S.rvFunction ? 'Function ' + S.rvFunction : ''); add(S.rvDil && S.rvDil !== 'None' ? S.rvDil + ' dilation' : '', true); add(d.tapse != null ? `TAPSE ${fx(d.tapse, 0)}` : '', d.tapse < 17); break;
       case 'ivc': add(d.ivcMax != null ? `IVC ${fx(d.ivcMax, 1)} cm` : ''); add(d.rap != null ? `RAP ${d.rap}` : '', d.rap >= 15); break;
       case 'lung': add(S.blines && S.blines !== 'None' ? 'B-lines ' + S.blines.toLowerCase() : 'No B-lines', S.blines && S.blines !== 'None');
         add(S.sliding && S.sliding !== 'Present bilaterally' ? 'Sliding ' + S.sliding.toLowerCase() : '', true);
