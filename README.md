@@ -36,6 +36,8 @@ Turns photos of the GE Venue measurement report into a POCUS cardiac/IVC/lung no
 | SVR | 80 x (MAP - CVP) / CO; CVP defaults to RAP estimate; < 700 low, > 1500 high |
 | VTImitral/VTIlvot | Calculated from MV VTI and LVOT VTI; > 1.4 = severe MR (form hint only) |
 | sPAP | 4v^2 + RAP; > 40 mild, > 50 moderate, > 60 severe |
+| mPAP | 4 x PR peak velocity^2 + RAP when measured; otherwise 0.61 x sPAP + 2 (Chemla). Both printed when available. > 20 mmHg flagged on screen |
+| dPAP | 4 x PR end-diastolic velocity^2 + RAP when measured; otherwise (3 x mPAP - sPAP) / 2 |
 | E/e' single site | lateral > 13, septal > 15, average > 14 |
 | 2016 Algorithm #1 | septal e' < 7 or lateral e' < 10, E/e', TR > 2.8, LAVI > 34; > 50% positive = DD |
 | 2025 LAP | e' reduced (septal <= 6, lateral <= 7, average <= 6.5), E/e', PASP >= 35 or TR >= 2.8; then PV S/D <= 0.67, LARS <= 18%, LAVI > 34, IVRT <= 70 |

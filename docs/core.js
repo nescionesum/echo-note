@@ -43,6 +43,8 @@
     tvE:       { label: 'TV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tvevel/, /^tve$/] },
     tvEprime:  { label: "TV e' (RV lateral)", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tve'/, /^rve'/, /^tvlate'/] },
     hvSD:      { label: 'Hepatic vein S/D', unit: '', kind: 'raw', dp: 2, pats: [/^hvs\/d/] },
+    prVmax:    { label: 'PR peak velocity', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^prvmax/, /^prmaxvel/, /^prpeakvel/] },
+    prEDV:     { label: 'PR end-diastolic velocity', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^pr(ed|end)(v|vel|diast)/, /^predv/] },
     rvotVTI:   { label: 'RVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^rvotvti/, /^pvvti/] },
     mvVTI:     { label: 'MV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^mvvti/] },
     mvPHT:     { label: 'MV PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
@@ -303,6 +305,13 @@
     if (d.trVmax == null && d.trPG != null) d.trVmaxCalc = Math.sqrt(d.trPG / 4);
     d.trV = d.trVmax != null ? d.trVmax : (d.trVmaxCalc != null ? d.trVmaxCalc : null);
     if (d.trGrad != null && d.rap != null) d.spap = d.trGrad + d.rap;
+    // PA pressures from PR and TR
+    if (d.prVmax != null && d.rap != null) d.mpapPR = 4 * d.prVmax * d.prVmax + d.rap;
+    if (d.spap != null) d.mpapS = 0.61 * d.spap + 2;
+    d.mpap = d.mpapPR != null ? d.mpapPR : d.mpapS != null ? d.mpapS : null;
+    if (d.prEDV != null && d.rap != null) d.dpapPR = 4 * d.prEDV * d.prEDV + d.rap;
+    if (d.spap != null && d.mpap != null) d.dpapCalc = (3 * d.mpap - d.spap) / 2;
+    d.dpap = d.dpapPR != null ? d.dpapPR : d.dpapCalc != null ? d.dpapCalc : null;
     // MR ratio
     if (d.mvVTI != null && d.lvotVTI) d.mrRatio = d.mvVTI / d.lvotVTI;
     // AS dimensionless index: entered, else LVOT VTI / AV VTI
@@ -658,10 +667,17 @@
     }
     if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s`);
     // Pulmonic
-    if (regurg(s.pr) || d.rvotVTI != null) {
+    if (regurg(s.pr) || d.rvotVTI != null || d.prVmax != null || d.prEDV != null || d.mpap != null) {
       o.push(I + 'Pulmonic Valve:');
       push(regurg(s.pr), I2 + regurg(s.pr));
       push(d.rvotVTI != null, I2 + `RVOT VTI ${val('rvotVTI')} cm`);
+      const rapTxt = `RAP ${fmt(d.rap, 0)}`;
+      if (d.mpapPR != null) o.push(I2 + `mPAP (4 x PR peak vel ${val('prVmax')} m/s squared + ${rapTxt}) = ${fmt(d.mpapPR, 0)} mmHg.`);
+      else if (d.prVmax != null) o.push(I2 + `PR peak velocity ${val('prVmax')} m/s; mPAP not estimated (no RAP).`);
+      if (d.mpapS != null) o.push(I2 + `mPAP (0.61 x sPAP ${fmt(d.spap, 0)} + 2) = ${fmt(d.mpapS, 0)} mmHg.`);
+      if (d.dpapPR != null) o.push(I2 + `dPAP (4 x PR end-diastolic vel ${val('prEDV')} m/s squared + ${rapTxt}) = ${fmt(d.dpapPR, 0)} mmHg.`);
+      else if (d.prEDV != null) o.push(I2 + `PR end-diastolic velocity ${val('prEDV')} m/s; dPAP not estimated (no RAP).`);
+      if (d.dpapPR == null && d.dpapCalc != null) o.push(I2 + `dPAP ((3 x mPAP ${fmt(d.mpap, 0)} - sPAP ${fmt(d.spap, 0)}) / 2) = ${fmt(d.dpapCalc, 0)} mmHg.`);
     }
     // LA / RA
     o.push(I + 'LA');

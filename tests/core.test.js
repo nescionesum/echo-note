@@ -166,3 +166,21 @@ const ef = C.newStudy(); ef.epiFat = true;
 assert.ok(/no obvious pericardial effusion\.\n\s+Epicardial fat present\./.test(C.buildNote(ef)));
 assert.ok(!/Epicardial fat/.test(C.buildNote(C.newStudy())));
 console.log('epicardial fat test passed');
+
+// PA pressures: PR-based and sPAP-based
+const pa = C.newStudy(); pa.sel.ivcCat = C.OPT.ivcCat[1]; // RAP 3
+Object.assign(pa.v, { prVmax: 2.16, prEDV: 1.2, trVmax: 3.0 });
+let dp = C.compute(pa);
+assert.ok(Math.abs(dp.mpapPR - (4 * 2.16 * 2.16 + 3)) < 1e-9 && Math.abs(dp.dpapPR - (4 * 1.44 + 3)) < 1e-9);
+assert.ok(Math.abs(dp.spap - 39) < 1e-9 && Math.abs(dp.mpapS - (0.61 * 39 + 2)) < 1e-9);
+let nt = C.buildNote(pa);
+assert.ok(/Pulmonic Valve:\n.*mPAP \(4 x PR peak vel 2\.16 m\/s squared \+ RAP 3\) = 22 mmHg\./.test(nt), nt);
+assert.ok(/mPAP \(0\.61 x sPAP 39 \+ 2\) = 26 mmHg\./.test(nt));
+assert.ok(/dPAP \(4 x PR end-diastolic vel 1\.20 m\/s squared \+ RAP 3\) = 9 mmHg\./.test(nt));
+const pb = C.newStudy(); pb.sel.ivcCat = C.OPT.ivcCat[1]; pb.v.trVmax = 3.0;
+dp = C.compute(pb); // sPAP 39, mPAP 25.79, dPAP (77.37-39)/2
+assert.ok(Math.abs(dp.dpap - (3 * (0.61 * 39 + 2) - 39) / 2) < 1e-9);
+assert.ok(/dPAP \(\(3 x mPAP 26 - sPAP 39\) \/ 2\) = 19 mmHg\./.test(C.buildNote(pb)));
+assert.strictEqual(C.matchField('PR Vmax'), 'prVmax');
+assert.ok(!/Pulmonic Valve/.test(C.buildNote(C.newStudy())));
+console.log('PA pressure tests passed');
