@@ -43,8 +43,6 @@
     tvE:       { label: 'TV E', unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tvevel/, /^tve$/] },
     tvEprime:  { label: "TV e' (RV lateral)", unit: 'cm/s', kind: 'velcm', dp: 0, pats: [/^tve'/, /^rve'/, /^tvlate'/] },
     hvSD:      { label: 'Hepatic vein S/D', unit: '', kind: 'raw', dp: 2, pats: [/^hvs\/d/] },
-    prVmax:    { label: 'PR peak velocity', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^prvmax/, /^prmaxvel/, /^prpeakvel/] },
-    prEDV:     { label: 'PR end-diastolic velocity', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^pr(ed|end)(v|vel|diast)/, /^predv/] },
     rvotVTI:   { label: 'RVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^rvotvti/, /^pvvti/] },
     mvVTI:     { label: 'MV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^mvvti/] },
     mvPHT:     { label: 'MV PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
@@ -53,8 +51,7 @@
     avVmax:    { label: 'AV Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^avvmax/, /^aovmax/] },
     avMeanPG:  { label: 'AV mean PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^avmeanpg/, /^aomeanpg/] },
     avVTI:     { label: 'AV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^avvti/, /^aovti/] },
-    aoRoot:    { label: 'Aortic root diameter', unit: 'cm', kind: 'cm', dp: 1, cmIfOver: 8, pats: [/^ao(root|rt|r)(diam|dia|d|$)/, /^aorticroot/, /^sov(diam|d)?$/] },
-    avDI:      { label: 'Dimensionless index (blank = from VTIs, else peak velocities)', unit: '', kind: 'raw', dp: 2, pats: [/^dvi/, /^di$/, /^dimensionless/] },
+    avDI:      { label: 'Dimensionless index (blank = LVOT VTI / AV VTI)', unit: '', kind: 'raw', dp: 2, pats: [/^dvi/, /^di$/, /^dimensionless/] },
     lavi:      { label: 'LA vol index', unit: 'mL/m²', kind: 'raw', dp: 0, pats: [/^lavi/, /^la(vol|v)i/, /^lavol.*ind/] },
     lars:      { label: 'LA reservoir strain', unit: '%', kind: 'raw', dp: 0, pats: [/^lars/, /^lasr/, /^lastrain/] },
     pvSD:      { label: 'PV S/D', unit: '', kind: 'raw', dp: 2, pats: [/^pvs\/d/] },
@@ -198,9 +195,9 @@
       effusion: 'None', epiFat: false, effSize: '', effQuality: '', effLocation: '', effLocationText: '',
       tamponade: 'No', tampFor: [], tampAgainst: [],
       lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
-      rvFunction: 'grossly normal', rvDil: '',
+      rvFunction: 'grossly normal',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
-      mac: false, avBio: false, avMech: false, aoRootNl: false, aoRootDil: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
+      mac: false, avBio: false, avMech: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
       summary: '', extra: '',
       created: new Date().toISOString()
@@ -234,7 +231,6 @@
     grade2025: ['Normal diastolic function, normal LAP', 'Grade 1: impaired relaxation, normal LAP',
       'Grade 2: impaired relaxation, mildly-moderately elevated LAP (E/A <2)', 'Grade 3: markedly elevated LAP, restrictive filling (E/A >=2)', 'Indeterminate'],
     rvFunction: ['grossly normal', 'mildly reduced', 'severely reduced'],
-    rvDil: ['None', 'Mild', 'Moderate', 'Severe'],
     tapseCat: ['Normal', 'Low'],
     rvWallCat: ['Normal RV free wall thickness is 3-4 mm', 'RV free wall thickening begins at 48 hours and can be 4-8 mm', 'Chronic RV free wall thickening is > 10 mm'],
     // ASE 2025 right heart guideline categories
@@ -307,19 +303,10 @@
     if (d.trVmax == null && d.trPG != null) d.trVmaxCalc = Math.sqrt(d.trPG / 4);
     d.trV = d.trVmax != null ? d.trVmax : (d.trVmaxCalc != null ? d.trVmaxCalc : null);
     if (d.trGrad != null && d.rap != null) d.spap = d.trGrad + d.rap;
-    // PA pressures from PR and TR
-    if (d.prVmax != null && d.rap != null) d.mpapPR = 4 * d.prVmax * d.prVmax + d.rap;
-    if (d.spap != null) d.mpapS = 0.61 * d.spap + 2;
-    d.mpap = d.mpapPR != null ? d.mpapPR : d.mpapS != null ? d.mpapS : null;
-    if (d.prEDV != null && d.rap != null) d.dpapPR = 4 * d.prEDV * d.prEDV + d.rap;
-    if (d.spap != null && d.mpap != null) d.dpapCalc = (3 * d.mpap - d.spap) / 2;
-    d.dpap = d.dpapPR != null ? d.dpapPR : d.dpapCalc != null ? d.dpapCalc : null;
     // MR ratio
     if (d.mvVTI != null && d.lvotVTI) d.mrRatio = d.mvVTI / d.lvotVTI;
     // AS dimensionless index: entered, else LVOT VTI / AV VTI
-    // AS dimensionless index: entered, else LVOT VTI / AV VTI (preferred), else LVOT Vmax / AV Vmax
-    if (d.avDI == null && d.lvotVTI != null && d.avVTI) { d.avDI = d.lvotVTI / d.avVTI; d.avDIcalc = 'vti'; }
-    else if (d.avDI == null && d.lvotVmax != null && d.avVmax) { d.avDI = d.lvotVmax / d.avVmax; d.avDIcalc = 'vel'; }
+    if (d.avDI == null && d.lvotVTI != null && d.avVTI) { d.avDI = d.lvotVTI / d.avVTI; d.avDIcalc = true; }
     return d;
   }
 
@@ -608,7 +595,6 @@
     // RV
     o.push(I + 'RV');
     push(s.rvFunction, I2 + 'Function ' + s.rvFunction);
-    push(s.rvDil, I2 + (s.rvDil === 'None' ? 'No RV dilation (visual).' : `${s.rvDil} RV dilation (visual).`));
     if (d.tapse != null) o.push(I2 + `TAPSE ${val('tapse')} mm` + (P('tapseCat') ? ` (${P('tapseCat')})` : '') + ' [>=17 mm normal, <17 mm abnormal]');
     if (d.rvWall != null) o.push(I2 + `RV Wall Thickness: ${val('rvWall')} mm` + (P('rvWallCat') ? ` (${P('rvWallCat')})` : ''));
     push(d.rvS != null, I2 + `S' = ${val('rvS')} cm/s` + (P('sCat') ? ` (${P('sCat')})` : '') + ' [>=10 cm/s normal, <10 abnormal]');
@@ -657,16 +643,9 @@
     let as = s.as + '.';
     if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
     if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
-    if (d.avDI != null) as += ` DI ${fmt(d.avDI, 2)}` + (d.avDIcalc === 'vti' ? ` (LVOT VTI ${val('lvotVTI')} / AV VTI ${val('avVTI')} cm)`
-      : d.avDIcalc === 'vel' ? ` (LVOT Vmax ${val('lvotVmax')} / AV Vmax ${val('avVmax')} m/s)` : '');
+    if (d.avDI != null) as += ` DI ${fmt(d.avDI, 2)}`;
     if (s.as === 'AS present' && P('asCat')) as += ` (${P('asCat')})`;
     o.push(I2 + as);
-    // Aortic root: measured > 4.0 cm = dilated; otherwise the visual checkbox
-    if (d.aoRoot != null || s.aoRootDil || s.aoRootNl) {
-      o.push(I + 'Aortic Root:');
-      if (d.aoRoot != null) o.push(I2 + `Aortic root ${val('aoRoot')} cm` + (d.aoRoot > 4.0 ? ' (dilated, > 4.0 cm).' : ' (not dilated, <= 4.0 cm).'));
-      else o.push(I2 + (s.aoRootDil ? 'Aortic root dilated (visual).' : 'No obvious aortic root dilation (visual).'));
-    }
     // Tricuspid
     o.push(I + 'Tricuspid Valve:');
     const tr = regurg(s.tr, d.trGrad != null && 'Tricuspid regurgitation: present.');
@@ -679,17 +658,10 @@
     }
     if (d.tvE != null) o.push(I2 + `Tricuspid E-wave ${val('tvE')} cm/s`);
     // Pulmonic
-    if (regurg(s.pr) || d.rvotVTI != null || d.prVmax != null || d.prEDV != null || d.mpap != null) {
+    if (regurg(s.pr) || d.rvotVTI != null) {
       o.push(I + 'Pulmonic Valve:');
       push(regurg(s.pr), I2 + regurg(s.pr));
       push(d.rvotVTI != null, I2 + `RVOT VTI ${val('rvotVTI')} cm`);
-      const rapTxt = `RAP ${fmt(d.rap, 0)}`;
-      if (d.mpapPR != null) o.push(I2 + `mPAP (4 x PR peak vel ${val('prVmax')} m/s squared + ${rapTxt}) = ${fmt(d.mpapPR, 0)} mmHg.`);
-      else if (d.prVmax != null) o.push(I2 + `PR peak velocity ${val('prVmax')} m/s; mPAP not estimated (no RAP).`);
-      if (d.mpapS != null) o.push(I2 + `mPAP (0.61 x sPAP ${fmt(d.spap, 0)} + 2) = ${fmt(d.mpapS, 0)} mmHg.`);
-      if (d.dpapPR != null) o.push(I2 + `dPAP (4 x PR end-diastolic vel ${val('prEDV')} m/s squared + ${rapTxt}) = ${fmt(d.dpapPR, 0)} mmHg.`);
-      else if (d.prEDV != null) o.push(I2 + `PR end-diastolic velocity ${val('prEDV')} m/s; dPAP not estimated (no RAP).`);
-      if (d.dpapPR == null && d.dpapCalc != null) o.push(I2 + `dPAP ((3 x mPAP ${fmt(d.mpap, 0)} - sPAP ${fmt(d.spap, 0)}) / 2) = ${fmt(d.dpapCalc, 0)} mmHg.`);
     }
     // LA / RA
     o.push(I + 'LA');

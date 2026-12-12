@@ -107,7 +107,7 @@ Object.assign(vv.v, { arPHT: 150, avVmax: 3.2, avMeanPG: 42, lvotVTI: 20, avVTI:
 note = C.buildNote(vv);
 assert.ok(/Mitral annular calcification present\./.test(note), 'MAC');
 assert.ok(/Moderate AR\. PHT 150 ms \(severe AR\)/.test(note), 'AR PHT auto');
-assert.ok(/Vpeak 3\.20 m\/s Mean PG 42 mmHg DI 0\.20 \(LVOT VTI 20\.0 \/ AV VTI 100\.0 cm\) \(Severe AS\)/.test(note), 'AS auto: most severe');
+assert.ok(/Vpeak 3\.20 m\/s Mean PG 42 mmHg DI 0\.20 \(Severe AS\)/.test(note), 'AS auto: most severe');
 assert.ok(/Torrential TR\./.test(note) && !/= severe/.test(note), 'TR torrential, no thresholds');
 const v2 = C.newStudy(); v2.v.avVmax = 2.0; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'No significant AS');
 v2.v = { avMeanPG: 10 }; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'No more than mild AS');
@@ -166,50 +166,3 @@ const ef = C.newStudy(); ef.epiFat = true;
 assert.ok(/no obvious pericardial effusion\.\n\s+Epicardial fat present\./.test(C.buildNote(ef)));
 assert.ok(!/Epicardial fat/.test(C.buildNote(C.newStudy())));
 console.log('epicardial fat test passed');
-
-// PA pressures: PR-based and sPAP-based
-const pa = C.newStudy(); pa.sel.ivcCat = C.OPT.ivcCat[1]; // RAP 3
-Object.assign(pa.v, { prVmax: 2.16, prEDV: 1.2, trVmax: 3.0 });
-let dp = C.compute(pa);
-assert.ok(Math.abs(dp.mpapPR - (4 * 2.16 * 2.16 + 3)) < 1e-9 && Math.abs(dp.dpapPR - (4 * 1.44 + 3)) < 1e-9);
-assert.ok(Math.abs(dp.spap - 39) < 1e-9 && Math.abs(dp.mpapS - (0.61 * 39 + 2)) < 1e-9);
-let nt = C.buildNote(pa);
-assert.ok(/Pulmonic Valve:\n.*mPAP \(4 x PR peak vel 2\.16 m\/s squared \+ RAP 3\) = 22 mmHg\./.test(nt), nt);
-assert.ok(/mPAP \(0\.61 x sPAP 39 \+ 2\) = 26 mmHg\./.test(nt));
-assert.ok(/dPAP \(4 x PR end-diastolic vel 1\.20 m\/s squared \+ RAP 3\) = 9 mmHg\./.test(nt));
-const pb = C.newStudy(); pb.sel.ivcCat = C.OPT.ivcCat[1]; pb.v.trVmax = 3.0;
-dp = C.compute(pb); // sPAP 39, mPAP 25.79, dPAP (77.37-39)/2
-assert.ok(Math.abs(dp.dpap - (3 * (0.61 * 39 + 2) - 39) / 2) < 1e-9);
-assert.ok(/dPAP \(\(3 x mPAP 26 - sPAP 39\) \/ 2\) = 19 mmHg\./.test(C.buildNote(pb)));
-assert.strictEqual(C.matchField('PR Vmax'), 'prVmax');
-assert.ok(!/Pulmonic Valve/.test(C.buildNote(C.newStudy())));
-console.log('PA pressure tests passed');
-
-// Dimensionless index: VTI preferred, velocity fallback, entered value wins
-const di = C.newStudy(); Object.assign(di.v, { lvotVmax: 0.9, avVmax: 3.6 });
-let dd = C.compute(di); assert.ok(Math.abs(dd.avDI - 0.25) < 1e-9 && dd.avDIcalc === 'vel');
-di.as = 'AS present';
-assert.ok(/DI 0\.25 \(LVOT Vmax 0\.90 \/ AV Vmax 3\.60 m\/s\)/.test(C.buildNote(di)));
-Object.assign(di.v, { lvotVTI: 20, avVTI: 50 });
-dd = C.compute(di); assert.ok(Math.abs(dd.avDI - 0.4) < 1e-9 && dd.avDIcalc === 'vti');
-assert.ok(/DI 0\.40 \(LVOT VTI 20\.0 \/ AV VTI 50\.0 cm\)/.test(C.buildNote(di)));
-di.v.avDI = 0.3; dd = C.compute(di); assert.ok(dd.avDI === 0.3 && !dd.avDIcalc);
-console.log('DI tests passed');
-
-// RV dilation (visual)
-const rd = C.newStudy();
-assert.ok(!/RV dilation/.test(C.buildNote(rd)));
-rd.rvDil = 'Moderate'; assert.ok(/Function grossly normal\n\s+Moderate RV dilation \(visual\)\./.test(C.buildNote(rd)));
-rd.rvDil = 'None'; assert.ok(/No RV dilation \(visual\)\./.test(C.buildNote(rd)));
-console.log('RV dilation tests passed');
-
-// Aortic root
-const ar = C.newStudy();
-assert.ok(!/Aortic Root/.test(C.buildNote(ar)));
-ar.aoRootDil = true; assert.ok(/Aortic Root:\n\s+Aortic root dilated \(visual\)\./.test(C.buildNote(ar)));
-ar.v.aoRoot = 4.3; assert.ok(/Aortic root 4\.3 cm \(dilated, > 4\.0 cm\)\./.test(C.buildNote(ar)));
-ar.v.aoRoot = 3.4; assert.ok(/Aortic root 3\.4 cm \(not dilated, <= 4\.0 cm\)\./.test(C.buildNote(ar)));
-assert.strictEqual(C.matchField('Ao Root Diam'), 'aoRoot');
-assert.strictEqual(C.parseOcr([{ lines: [{ t: 'Ao Root Diam 36 mm', x: 0, y: 0, w: 300, h: 20, a: 0 }] }]).values.aoRoot.v, 3.6);
-assert.strictEqual(C.matchField('Ao Vmax'), 'avVmax');
-console.log('aortic root tests passed');
