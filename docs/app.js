@@ -114,6 +114,11 @@
       { t: 'calc', k: 'as' },
       Object.assign(sel('asCat', O.asCat, 'AS severity', true), { hint: 'ASE/EACVI 2017. Mild: Vpeak 2.6-2.9 m/s, mean PG < 20, DI > 0.50. Moderate: 3.0-3.9, 20-39, 0.25-0.50. Severe: >= 4.0, >= 40, < 0.25. Vpeak <= 2.5 = no significant AS. Auto uses the most severe parameter.' })
     ] },
+    { id: 'aoroot', title: 'Aortic Root', short: 'Ao root', items: [
+      { t: 'chk', k: 'aoRootNl', label: 'No obvious aortic root dilation (visual)', excl: 'aoRootDil' },
+      { t: 'chk', k: 'aoRootDil', label: 'Aortic root dilated (visual)', excl: 'aoRootNl' },
+      num('aoRoot', 'Measured at the sinuses of Valsalva, PLAX, end-diastole, leading edge to leading edge. > 4.0 cm is treated as dilated (common POCUS cut-off). Normal size depends on sex, age and body size: ASE 2015 reference means are about 3.4 +/- 0.3 cm (men) and 3.0 +/- 0.3 cm (women). A measurement overrides the checkboxes in the note.')
+    ] },
     { id: 'tv', title: 'Tricuspid Valve', short: 'TV', items: [
       { t: 'ssel', k: 'tr', opts: O.tr, label: 'Regurgitation', noBlank: true },
       pair(num('trVmax'), num('trPG')), { t: 'calc', k: 'tr' }, sel('spapCat', O.spapCat, 'sPAP category', true),
@@ -144,7 +149,7 @@
     lvotVTI: lo(18), epss: hi(7), mapse: lo(8), tapse: lo(17), rvS: lo(10), rvWall: hi(5), ivcMax: hi(2.1),
     trVmax: hi(2.8), EeLat: hi(13), EeSep: hi(15), EeAvg: hi(14), mvEA: v => (v >= 2 ? 'high' : null), lavi: hi(34),
     lars: v => (v <= 18 ? 'low' : null), pvSD: v => (v <= 0.67 ? 'low' : null), hvSD: lo(1), tvE: hi(100),
-    avVmax: hi(2.5), avMeanPG: v => (v >= 20 ? 'high' : null), avDI: v => (v <= 0.5 ? 'low' : null),
+    aoRoot: hi(4.0), avVmax: hi(2.5), avMeanPG: v => (v >= 20 ? 'high' : null), avDI: v => (v <= 0.5 ? 'low' : null),
     mvMeanPG: v => (v >= 5 ? 'high' : null), arPHT: lo(500), map: lo(65), hr: v => (v > 100 ? 'high' : v < 60 ? 'low' : null),
     ePrimeSep: v => (S.guideline === '2025' ? (v <= 6 ? 'low' : null) : (v < 7 ? 'low' : null)),
     ePrimeLat: v => (S.guideline === '2025' ? (v <= 7 ? 'low' : null) : (v < 10 ? 'low' : null))
@@ -406,6 +411,7 @@
     if (sec.items.some(it => (it.t === 'sel' || it.t === 'gradeSel') && S.sel[it.k])) return true;
     if (sec.id === 'peri') return S.effusion === 'Present' || !!S.epiFat;
     if (sec.id === 'av') return !!(S.avBio || S.avMech);
+    if (sec.id === 'aoroot') return !!(S.aoRootDil || S.aoRootNl);
     if (sec.id === 'sum') return !!((S.summary || '').trim() || (S.extra || '').trim());
     return false;
   }
@@ -427,6 +433,8 @@
       case 'mv': add(S.mr && S.mr !== 'Not evaluated' ? S.mr : ''); add(S.ms === 'MS present' ? 'MS' : '', true); add(S.mac ? 'MAC' : ''); break;
       case 'av': add(S.avBio ? 'Bioprosthetic' : S.avMech ? 'Mechanical' : ''); add(S.ar && S.ar !== 'Not evaluated' ? S.ar : '');
         add(S.as === 'AS present' ? (pickSel(ctx, 'asCat') || 'AS') : '', true); break;
+      case 'aoroot': add(d.aoRoot != null ? `${fx(d.aoRoot, 1)} cm` : '', d.aoRoot > 4.0);
+        add(d.aoRoot != null ? (d.aoRoot > 4.0 ? 'dilated' : '') : S.aoRootDil ? 'Dilated (visual)' : S.aoRootNl ? 'Not dilated (visual)' : '', S.aoRootDil || d.aoRoot > 4.0); break;
       case 'tv': add(S.tr && S.tr !== 'Not evaluated' ? S.tr : ''); add(d.spap != null ? `sPAP ${fx(d.spap, 0)}` : '', d.spap > 40); break;
       case 'pv': add(S.pr && S.pr !== 'Not evaluated' ? S.pr : ''); add(d.rvotVTI != null ? `VTI ${fx(d.rvotVTI, 1)}` : '');
         add(d.mpap != null ? `mPAP ${fx(d.mpap, 0)}` : '', d.mpap > 20); add(d.dpap != null ? `dPAP ${fx(d.dpap, 0)}` : ''); break;

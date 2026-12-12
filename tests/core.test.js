@@ -202,3 +202,14 @@ assert.ok(!/RV dilation/.test(C.buildNote(rd)));
 rd.rvDil = 'Moderate'; assert.ok(/Function grossly normal\n\s+Moderate RV dilation \(visual\)\./.test(C.buildNote(rd)));
 rd.rvDil = 'None'; assert.ok(/No RV dilation \(visual\)\./.test(C.buildNote(rd)));
 console.log('RV dilation tests passed');
+
+// Aortic root
+const ar = C.newStudy();
+assert.ok(!/Aortic Root/.test(C.buildNote(ar)));
+ar.aoRootDil = true; assert.ok(/Aortic Root:\n\s+Aortic root dilated \(visual\)\./.test(C.buildNote(ar)));
+ar.v.aoRoot = 4.3; assert.ok(/Aortic root 4\.3 cm \(dilated, > 4\.0 cm\)\./.test(C.buildNote(ar)));
+ar.v.aoRoot = 3.4; assert.ok(/Aortic root 3\.4 cm \(not dilated, <= 4\.0 cm\)\./.test(C.buildNote(ar)));
+assert.strictEqual(C.matchField('Ao Root Diam'), 'aoRoot');
+assert.strictEqual(C.parseOcr([{ lines: [{ t: 'Ao Root Diam 36 mm', x: 0, y: 0, w: 300, h: 20, a: 0 }] }]).values.aoRoot.v, 3.6);
+assert.strictEqual(C.matchField('Ao Vmax'), 'avVmax');
+console.log('aortic root tests passed');

@@ -53,6 +53,7 @@
     avVmax:    { label: 'AV Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^avvmax/, /^aovmax/] },
     avMeanPG:  { label: 'AV mean PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^avmeanpg/, /^aomeanpg/] },
     avVTI:     { label: 'AV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^avvti/, /^aovti/] },
+    aoRoot:    { label: 'Aortic root diameter', unit: 'cm', kind: 'cm', dp: 1, cmIfOver: 8, pats: [/^ao(root|rt|r)(diam|dia|d|$)/, /^aorticroot/, /^sov(diam|d)?$/] },
     avDI:      { label: 'Dimensionless index (blank = from VTIs, else peak velocities)', unit: '', kind: 'raw', dp: 2, pats: [/^dvi/, /^di$/, /^dimensionless/] },
     lavi:      { label: 'LA vol index', unit: 'mL/m²', kind: 'raw', dp: 0, pats: [/^lavi/, /^la(vol|v)i/, /^lavol.*ind/] },
     lars:      { label: 'LA reservoir strain', unit: '%', kind: 'raw', dp: 0, pats: [/^lars/, /^lasr/, /^lastrain/] },
@@ -199,7 +200,7 @@
       lvFunction: '', myoDisease: false, noSniff: false, ppv: false, hvCongest: false, rvRestrictive: false, iasBulge: false,
       rvFunction: 'grossly normal', rvDil: '',
       pleuralR: 'None', pleuralL: 'None', pleuralText: '', blines: 'None', sliding: 'Present bilaterally',
-      mac: false, avBio: false, avMech: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
+      mac: false, avBio: false, avMech: false, aoRootNl: false, aoRootDil: false, mr: NE, ms: 'No obvious MS', ar: NE, as: 'No obvious AS', tr: NE, pr: NE,
       la: 'No obvious LA dilation', ra: 'No obvious RA dilation',
       summary: '', extra: '',
       created: new Date().toISOString()
@@ -660,6 +661,12 @@
       : d.avDIcalc === 'vel' ? ` (LVOT Vmax ${val('lvotVmax')} / AV Vmax ${val('avVmax')} m/s)` : '');
     if (s.as === 'AS present' && P('asCat')) as += ` (${P('asCat')})`;
     o.push(I2 + as);
+    // Aortic root: measured > 4.0 cm = dilated; otherwise the visual checkbox
+    if (d.aoRoot != null || s.aoRootDil || s.aoRootNl) {
+      o.push(I + 'Aortic Root:');
+      if (d.aoRoot != null) o.push(I2 + `Aortic root ${val('aoRoot')} cm` + (d.aoRoot > 4.0 ? ' (dilated, > 4.0 cm).' : ' (not dilated, <= 4.0 cm).'));
+      else o.push(I2 + (s.aoRootDil ? 'Aortic root dilated (visual).' : 'No obvious aortic root dilation (visual).'));
+    }
     // Tricuspid
     o.push(I + 'Tricuspid Valve:');
     const tr = regurg(s.tr, d.trGrad != null && 'Tricuspid regurgitation: present.');
