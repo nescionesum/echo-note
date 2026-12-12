@@ -213,3 +213,17 @@ assert.strictEqual(C.matchField('Ao Root Diam'), 'aoRoot');
 assert.strictEqual(C.parseOcr([{ lines: [{ t: 'Ao Root Diam 36 mm', x: 0, y: 0, w: 300, h: 20, a: 0 }] }]).values.aoRoot.v, 3.6);
 assert.strictEqual(C.matchField('Ao Vmax'), 'avVmax');
 console.log('aortic root tests passed');
+
+// DecT in the LV block; PHT = 0.29 x DecT; MVA = 220/PHT only printed with MS present
+const mt = C.newStudy(); Object.assign(mt.v, { mvE: 120, mvA: 90, mvDecT: 760 });
+let mdt = C.compute(mt);
+assert.ok(Math.abs(mdt.mvPHT - 220.4) < 1e-9 && mdt.mvPHTcalc && Math.abs(mdt.mva - 220 / 220.4) < 1e-9);
+let mnt = C.buildNote(mt);
+assert.ok(/E\/A Ratio 1\.33\n\s+E-wave DecT 760 ms/.test(mnt), mnt);
+assert.ok(!/PHT|MVA/.test(mnt));
+mt.ms = 'MS present'; mnt = C.buildNote(mt);
+assert.ok(/MS present\. PHT 220 ms \(0\.29 x DecT 760 ms\) MVA 1\.0 cm2 \(220\/PHT\)/.test(mnt), mnt);
+mt.v.mvPHT = 110; mnt = C.buildNote(mt);
+assert.ok(/MS present\. PHT 110 ms MVA 2\.0 cm2 \(220\/PHT\)/.test(mnt), mnt);
+mt.ms = 'No obvious MS'; assert.ok(/No obvious MS\. PHT 110 ms/.test(C.buildNote(mt)));
+console.log('DecT/PHT tests passed');

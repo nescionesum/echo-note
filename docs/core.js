@@ -47,7 +47,7 @@
     prEDV:     { label: 'PR end-diastolic velocity', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^pr(ed|end)(v|vel|diast)/, /^predv/] },
     rvotVTI:   { label: 'RVOT VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^rvotvti/, /^pvvti/] },
     mvVTI:     { label: 'MV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^mvvti/] },
-    mvPHT:     { label: 'MV PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
+    mvPHT:     { label: 'MV PHT (blank = 0.29 x DecT)', unit: 'ms', kind: 'raw', dp: 0, pats: [/^mvpht/, /^mspht/] },
     mvMeanPG:  { label: 'MV mean PG', unit: 'mmHg', kind: 'raw', dp: 1, pats: [/^mvmeanpg/] },
     arPHT:     { label: 'AR PHT', unit: 'ms', kind: 'raw', dp: 0, pats: [/^(ar|ai|av|ao)pht/] },
     avVmax:    { label: 'AV Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^avvmax/, /^aovmax/] },
@@ -314,6 +314,9 @@
     if (d.prEDV != null && d.rap != null) d.dpapPR = 4 * d.prEDV * d.prEDV + d.rap;
     if (d.spap != null && d.mpap != null) d.dpapCalc = (3 * d.mpap - d.spap) / 2;
     d.dpap = d.dpapPR != null ? d.dpapPR : d.dpapCalc != null ? d.dpapCalc : null;
+    // MV pressure half-time: entered, else 0.29 x E-wave DecT (Hatle); MVA = 220 / PHT
+    if (d.mvPHT == null && d.mvDecT != null) { d.mvPHT = 0.29 * d.mvDecT; d.mvPHTcalc = true; }
+    if (d.mvPHT) d.mva = 220 / d.mvPHT;
     // MR ratio
     if (d.mvVTI != null && d.lvotVTI) d.mrRatio = d.mvVTI / d.lvotVTI;
     // AS dimensionless index: entered, else LVOT VTI / AV VTI
@@ -584,6 +587,7 @@
     push(d.mvE != null, I2 + `E-Wave ${val('mvE')} cm/s`);
     push(d.mvA != null, I2 + `A-Wave ${val('mvA')} cm/s`);
     push(d.mvEA != null, I2 + `E/A Ratio ${fmt(d.mvEA, 2)}`);
+    push(d.mvDecT != null, I2 + `E-wave DecT ${val('mvDecT')} ms`);
     const ep = [];
     if (d.ePrimeSep != null) ep.push(`septal ${fmt(d.ePrimeSep, 0)}`);
     if (d.ePrimeLat != null) ep.push(`lateral ${fmt(d.ePrimeLat, 0)}`);
@@ -639,12 +643,14 @@
     // Mitral
     o.push(I + 'Mitral Valve:');
     push(s.mac, I2 + 'Mitral annular calcification present.');
-    push(d.mvDecT != null, I2 + `E-wave DecT ${val('mvDecT')} ms`);
     const mr = [regurg(s.mr)];
     if (d.mrRatio != null) mr.push(`VTImitral/VTIlvot ${fmt(d.mrRatio, 2)}`);
     push(mr.filter(Boolean).length, I2 + mr.filter(Boolean).join(' '));
     let ms = s.ms + '.';
-    if (d.mvPHT != null) ms += ` PHT ${val('mvPHT')} ms`;
+    // Calculated PHT and MVA are printed only when MS is marked present (220/PHT is not meaningful otherwise).
+    const msOn = s.ms === 'MS present';
+    if (d.mvPHT != null && (!d.mvPHTcalc || msOn)) ms += ` PHT ${fmt(d.mvPHT, 0)} ms` + (d.mvPHTcalc ? ` (0.29 x DecT ${val('mvDecT')} ms)` : '');
+    if (d.mva != null && msOn) ms += ` MVA ${fmt(d.mva, 1)} cm2 (220/PHT)`;
     if (d.mvMeanPG != null) ms += ` Mean PG ${val('mvMeanPG')} mmHg` + (P('msCat') ? ` (${P('msCat').replace(/^Mean PG [^:]*: /, '')})` : '');
     o.push(I2 + ms);
     // Aortic

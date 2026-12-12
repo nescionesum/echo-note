@@ -60,7 +60,7 @@
       sel('mapseCat', O.mapseCat, 'MAPSE category', true)
     ] },
     { id: 'dia', title: 'Diastology', short: 'Diastolic', items: [
-      pair(num('mvE'), num('mvA')), num('mvEA'), pair(num('ePrimeLat'), num('ePrimeSep')),
+      pair(num('mvE'), num('mvA')), pair(num('mvEA'), num('mvDecT', 'E-wave deceleration time. Same value as in the Mitral Valve section. MV pressure half-time = 0.29 x DecT, used for MVA = 220 / PHT when MS is present.')), pair(num('ePrimeLat'), num('ePrimeSep')),
       pair(num('EeLat'), num('EeSep')), num('EeAvg'),
       { t: 'chk', k: 'myoDisease', label: 'Reduced EF, RWMA or concentric LVH (2016: skip Algorithm #1)' },
       num('lavi'), { t: 'laChk', label: 'LAVI > 34 mL/m2 (visual; same as LA dilated in Atria)' }, pair(num('lars'), num('pvSD')), num('ivrt'),
@@ -94,11 +94,11 @@
       { t: 'ssel', k: 'sliding', opts: O.sliding, label: 'Lung sliding', noBlank: true }
     ] },
     { id: 'mv', title: 'Mitral Valve', short: 'MV', items: [
-      num('mvDecT'),
       { t: 'chk', k: 'mac', label: 'Mitral annular calcification present' },
       { t: 'ssel', k: 'mr', opts: O.mr, label: 'Regurgitation', noBlank: true },
       num('mvVTI', 'VTImitral/VTIlvot > 1.4 = severe MR.'), { t: 'calc', k: 'mr' },
-      { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, pair(num('mvPHT'), num('mvMeanPG', 'MS by mean PG (EAE/ASE): < 5 mild, 5-10 moderate, > 10 severe. Flow and HR dependent; MVA is the primary criterion.')),
+      { t: 'ssel', k: 'ms', opts: O.ms, label: 'Stenosis', noBlank: true }, pair(num('mvDecT', 'Same value as E-wave DecT in Diastology. PHT = 0.29 x DecT when PHT is not measured.'), num('mvPHT', 'MVA = 220 / PHT (Hatle). PHT = 0.29 x DecT. Less reliable with significant AR, after balloon valvotomy, abnormal LV compliance or tachycardia. MVA > 1.5 cm2 mild, 1.0-1.5 moderate, < 1.0 severe MS.')),
+      { t: 'calc', k: 'mva' }, num('mvMeanPG', 'MS by mean PG (EAE/ASE): < 5 mild, 5-10 moderate, > 10 severe. Flow and HR dependent; MVA is the primary criterion.'),
       sel('msCat', O.msCat, 'MS by mean PG', true)
     ] },
     { id: 'av', title: 'Aortic Valve', short: 'AV', items: [
@@ -375,6 +375,10 @@
     ];
     if (k === 'as') return [
       { l: 'DI', v: fx(d.avDI, 2), abn: d.avDI != null && d.avDI <= 0.5, n: d.avDIcalc === 'vti' ? 'LVOT / AV VTI' : d.avDIcalc === 'vel' ? 'LVOT / AV peak velocity' : d.avDI != null ? 'entered' : 'needs VTIs or peak velocities' }
+    ];
+    if (k === 'mva') return [
+      { l: 'PHT', v: fx(d.mvPHT, 0), u: 'ms', n: d.mvPHTcalc ? '0.29 x DecT' : d.mvPHT != null ? 'measured' : 'needs PHT or DecT' },
+      { l: 'MVA (220/PHT)', v: fx(d.mva, 1), u: 'cm2', abn: d.mva != null && d.mva <= 1.5 && S.ms === 'MS present', n: S.ms === 'MS present' ? '< 1.0 severe' : 'valid only with MS' }
     ];
     if (k === 'mr') return [
       { l: 'VTI MV / LVOT', v: fx(d.mrRatio, 2), abn: d.mrRatio != null && d.mrRatio > 1.4, n: d.mvVTI != null && !d.lvotVTI ? 'enter LVOT VTI' : '> 1.4 severe MR' }
