@@ -53,7 +53,7 @@
     avVmax:    { label: 'AV Vmax', unit: 'm/s', kind: 'velm', dp: 2, pats: [/^avvmax/, /^aovmax/] },
     avMeanPG:  { label: 'AV mean PG', unit: 'mmHg', kind: 'raw', dp: 0, pats: [/^avmeanpg/, /^aomeanpg/] },
     avVTI:     { label: 'AV VTI', unit: 'cm', kind: 'cm', dp: 1, pats: [/^avvti/, /^aovti/] },
-    avDI:      { label: 'Dimensionless index (blank = LVOT VTI / AV VTI)', unit: '', kind: 'raw', dp: 2, pats: [/^dvi/, /^di$/, /^dimensionless/] },
+    avDI:      { label: 'Dimensionless index (blank = from VTIs, else peak velocities)', unit: '', kind: 'raw', dp: 2, pats: [/^dvi/, /^di$/, /^dimensionless/] },
     lavi:      { label: 'LA vol index', unit: 'mL/m²', kind: 'raw', dp: 0, pats: [/^lavi/, /^la(vol|v)i/, /^lavol.*ind/] },
     lars:      { label: 'LA reservoir strain', unit: '%', kind: 'raw', dp: 0, pats: [/^lars/, /^lasr/, /^lastrain/] },
     pvSD:      { label: 'PV S/D', unit: '', kind: 'raw', dp: 2, pats: [/^pvs\/d/] },
@@ -315,7 +315,9 @@
     // MR ratio
     if (d.mvVTI != null && d.lvotVTI) d.mrRatio = d.mvVTI / d.lvotVTI;
     // AS dimensionless index: entered, else LVOT VTI / AV VTI
-    if (d.avDI == null && d.lvotVTI != null && d.avVTI) { d.avDI = d.lvotVTI / d.avVTI; d.avDIcalc = true; }
+    // AS dimensionless index: entered, else LVOT VTI / AV VTI (preferred), else LVOT Vmax / AV Vmax
+    if (d.avDI == null && d.lvotVTI != null && d.avVTI) { d.avDI = d.lvotVTI / d.avVTI; d.avDIcalc = 'vti'; }
+    else if (d.avDI == null && d.lvotVmax != null && d.avVmax) { d.avDI = d.lvotVmax / d.avVmax; d.avDIcalc = 'vel'; }
     return d;
   }
 
@@ -652,7 +654,8 @@
     let as = s.as + '.';
     if (d.avVmax != null) as += ` Vpeak ${val('avVmax')} m/s`;
     if (d.avMeanPG != null) as += ` Mean PG ${val('avMeanPG')} mmHg`;
-    if (d.avDI != null) as += ` DI ${fmt(d.avDI, 2)}`;
+    if (d.avDI != null) as += ` DI ${fmt(d.avDI, 2)}` + (d.avDIcalc === 'vti' ? ` (LVOT VTI ${val('lvotVTI')} / AV VTI ${val('avVTI')} cm)`
+      : d.avDIcalc === 'vel' ? ` (LVOT Vmax ${val('lvotVmax')} / AV Vmax ${val('avVmax')} m/s)` : '');
     if (s.as === 'AS present' && P('asCat')) as += ` (${P('asCat')})`;
     o.push(I2 + as);
     // Tricuspid

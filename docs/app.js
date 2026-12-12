@@ -107,7 +107,10 @@
       num('arPHT', 'AR by PHT: > 500 ms mild, 200-500 ms moderate, < 200 ms severe.'),
       sel('arCat', O.arCat, 'AR by PHT', true),
       { t: 'ssel', k: 'as', opts: O.as, label: 'Stenosis', noBlank: true },
-      pair(num('avVmax'), num('avMeanPG')), pair(num('avVTI'), num('avDI')), { t: 'calc', k: 'as' },
+      pair(num('lvotVTI', 'Same value as LVOT VTI in the LV section.'), num('avVTI')),
+      pair(num('lvotVmax'), num('avVmax')),
+      pair(num('avMeanPG'), num('avDI', 'DI = LVOT VTI / AV VTI (preferred). If either VTI is missing, LVOT Vmax / AV Vmax is used. Enter a value here to override.')),
+      { t: 'calc', k: 'as' },
       Object.assign(sel('asCat', O.asCat, 'AS severity', true), { hint: 'ASE/EACVI 2017. Mild: Vpeak 2.6-2.9 m/s, mean PG < 20, DI > 0.50. Moderate: 3.0-3.9, 20-39, 0.25-0.50. Severe: >= 4.0, >= 40, < 0.25. Vpeak <= 2.5 = no significant AS. Auto uses the most severe parameter.' })
     ] },
     { id: 'tv', title: 'Tricuspid Valve', short: 'TV', items: [
@@ -365,7 +368,7 @@
       { l: 'sPAP', v: fx(d.spap, 0), u: 'mmHg', abn: d.spap != null && d.spap > 40, n: d.trGrad != null && d.spap == null ? 'needs RAP' : '' }
     ];
     if (k === 'as') return [
-      { l: 'DI', v: fx(d.avDI, 2), abn: d.avDI != null && d.avDI <= 0.5, n: d.avDIcalc ? 'LVOT / AV VTI' : d.avDI == null && d.avVTI != null && !d.lvotVTI ? 'enter LVOT VTI' : '' }
+      { l: 'DI', v: fx(d.avDI, 2), abn: d.avDI != null && d.avDI <= 0.5, n: d.avDIcalc === 'vti' ? 'LVOT / AV VTI' : d.avDIcalc === 'vel' ? 'LVOT / AV peak velocity' : d.avDI != null ? 'entered' : 'needs VTIs or peak velocities' }
     ];
     if (k === 'mr') return [
       { l: 'VTI MV / LVOT', v: fx(d.mrRatio, 2), abn: d.mrRatio != null && d.mrRatio > 1.4, n: d.mvVTI != null && !d.lvotVTI ? 'enter LVOT VTI' : '> 1.4 severe MR' }

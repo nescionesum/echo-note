@@ -107,7 +107,7 @@ Object.assign(vv.v, { arPHT: 150, avVmax: 3.2, avMeanPG: 42, lvotVTI: 20, avVTI:
 note = C.buildNote(vv);
 assert.ok(/Mitral annular calcification present\./.test(note), 'MAC');
 assert.ok(/Moderate AR\. PHT 150 ms \(severe AR\)/.test(note), 'AR PHT auto');
-assert.ok(/Vpeak 3\.20 m\/s Mean PG 42 mmHg DI 0\.20 \(Severe AS\)/.test(note), 'AS auto: most severe');
+assert.ok(/Vpeak 3\.20 m\/s Mean PG 42 mmHg DI 0\.20 \(LVOT VTI 20\.0 \/ AV VTI 100\.0 cm\) \(Severe AS\)/.test(note), 'AS auto: most severe');
 assert.ok(/Torrential TR\./.test(note) && !/= severe/.test(note), 'TR torrential, no thresholds');
 const v2 = C.newStudy(); v2.v.avVmax = 2.0; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'No significant AS');
 v2.v = { avMeanPG: 10 }; assert.strictEqual(C.autos(v2, C.compute(v2)).asCat, 'No more than mild AS');
@@ -184,3 +184,14 @@ assert.ok(/dPAP \(\(3 x mPAP 26 - sPAP 39\) \/ 2\) = 19 mmHg\./.test(C.buildNote
 assert.strictEqual(C.matchField('PR Vmax'), 'prVmax');
 assert.ok(!/Pulmonic Valve/.test(C.buildNote(C.newStudy())));
 console.log('PA pressure tests passed');
+
+// Dimensionless index: VTI preferred, velocity fallback, entered value wins
+const di = C.newStudy(); Object.assign(di.v, { lvotVmax: 0.9, avVmax: 3.6 });
+let dd = C.compute(di); assert.ok(Math.abs(dd.avDI - 0.25) < 1e-9 && dd.avDIcalc === 'vel');
+di.as = 'AS present';
+assert.ok(/DI 0\.25 \(LVOT Vmax 0\.90 \/ AV Vmax 3\.60 m\/s\)/.test(C.buildNote(di)));
+Object.assign(di.v, { lvotVTI: 20, avVTI: 50 });
+dd = C.compute(di); assert.ok(Math.abs(dd.avDI - 0.4) < 1e-9 && dd.avDIcalc === 'vti');
+assert.ok(/DI 0\.40 \(LVOT VTI 20\.0 \/ AV VTI 50\.0 cm\)/.test(C.buildNote(di)));
+di.v.avDI = 0.3; dd = C.compute(di); assert.ok(dd.avDI === 0.3 && !dd.avDIcalc);
+console.log('DI tests passed');
