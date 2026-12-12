@@ -69,6 +69,7 @@
     ] },
     { id: 'rv', title: 'RV', items: [
       { t: 'ssel', k: 'rvFunction', opts: O.rvFunction, label: 'Function' },
+      { t: 'ssel', k: 'rvDil', opts: O.rvDil, label: 'Dilation (visual)' },
       num('tapse', 'TAPSE: >=17 mm normal, <17 mm abnormal.'), sel('tapseCat', O.tapseCat, 'TAPSE category', true),
       num('rvWall'), sel('rvWallCat', O.rvWallCat, 'Wall category', true),
       num('rvS', "RV S': >=10 cm/s normal, <10 cm/s abnormal."), sel('sCat', O.sCat, "S' category", true)
@@ -107,8 +108,16 @@
       num('arPHT', 'AR by PHT: > 500 ms mild, 200-500 ms moderate, < 200 ms severe.'),
       sel('arCat', O.arCat, 'AR by PHT', true),
       { t: 'ssel', k: 'as', opts: O.as, label: 'Stenosis', noBlank: true },
-      pair(num('avVmax'), num('avMeanPG')), pair(num('avVTI'), num('avDI')), { t: 'calc', k: 'as' },
+      pair(num('lvotVTI', 'Same value as LVOT VTI in the LV section.'), num('avVTI')),
+      pair(num('lvotVmax'), num('avVmax')),
+      pair(num('avMeanPG'), num('avDI', 'DI = LVOT VTI / AV VTI (preferred). If either VTI is missing, LVOT Vmax / AV Vmax is used. Enter a value here to override.')),
+      { t: 'calc', k: 'as' },
       Object.assign(sel('asCat', O.asCat, 'AS severity', true), { hint: 'ASE/EACVI 2017. Mild: Vpeak 2.6-2.9 m/s, mean PG < 20, DI > 0.50. Moderate: 3.0-3.9, 20-39, 0.25-0.50. Severe: >= 4.0, >= 40, < 0.25. Vpeak <= 2.5 = no significant AS. Auto uses the most severe parameter.' })
+    ] },
+    { id: 'aoroot', title: 'Aortic Root', short: 'Ao root', items: [
+      { t: 'chk', k: 'aoRootNl', label: 'No obvious aortic root dilation (visual)', excl: 'aoRootDil' },
+      { t: 'chk', k: 'aoRootDil', label: 'Aortic root dilated (visual)', excl: 'aoRootNl' },
+      num('aoRoot', 'Measured at the sinuses of Valsalva, PLAX, end-diastole, leading edge to leading edge. > 4.0 cm is treated as dilated (common POCUS cut-off). Normal size depends on sex, age and body size: ASE 2015 reference means are about 3.4 +/- 0.3 cm (men) and 3.0 +/- 0.3 cm (women). A measurement overrides the checkboxes in the note.')
     ] },
     { id: 'tv', title: 'Tricuspid Valve', short: 'TV', items: [
       { t: 'ssel', k: 'tr', opts: O.tr, label: 'Regurgitation', noBlank: true },
@@ -117,7 +126,11 @@
     ] },
     { id: 'pv', title: 'Pulmonic Valve', short: 'PV', items: [
       { t: 'ssel', k: 'pr', opts: O.pr, label: 'Regurgitation', noBlank: true },
-      num('rvotVTI')
+      num('rvotVTI'),
+      num('prVmax', 'mPAP = 4 x (PR peak velocity)^2 + RAP. Peak is the early-diastolic maximum of the PR jet (CW).'),
+      Object.assign(num('prEDV', 'dPAP (PADP) = 4 x (PR end-diastolic velocity)^2 + RAP. Measure at end of diastole, just before the next QRS.'),
+          { img: 'img/pr-doppler.webp', caption: 'CW Doppler of PR. Green arrow: end-diastolic velocity (dPAP). Red arrow: peak velocity (mPAP).' }),
+      { t: 'calc', k: 'pap', label: 'PA pressures', hint: 'mPAP from PR peak velocity when measured; otherwise 0.61 x sPAP + 2 (Chemla), which correlates closely with right heart catheterization. dPAP from PR end-diastolic velocity when measured; otherwise (3 x mPAP - sPAP) / 2, from mPAP = 1/3 sPAP + 2/3 dPAP. mPAP > 20 mmHg flagged (2022 ESC/ERS hemodynamic definition of PH).' }
     ] },
     { id: 'atria', title: 'Atria', items: [
       { t: 'ssel', k: 'la', opts: O.la, label: 'LA', noBlank: true },
@@ -136,7 +149,7 @@
     lvotVTI: lo(18), epss: hi(7), mapse: lo(8), tapse: lo(17), rvS: lo(10), rvWall: hi(5), ivcMax: hi(2.1),
     trVmax: hi(2.8), EeLat: hi(13), EeSep: hi(15), EeAvg: hi(14), mvEA: v => (v >= 2 ? 'high' : null), lavi: hi(34),
     lars: v => (v <= 18 ? 'low' : null), pvSD: v => (v <= 0.67 ? 'low' : null), hvSD: lo(1), tvE: hi(100),
-    avVmax: hi(2.5), avMeanPG: v => (v >= 20 ? 'high' : null), avDI: v => (v <= 0.5 ? 'low' : null),
+    aoRoot: hi(4.0), avVmax: hi(2.5), avMeanPG: v => (v >= 20 ? 'high' : null), avDI: v => (v <= 0.5 ? 'low' : null),
     mvMeanPG: v => (v >= 5 ? 'high' : null), arPHT: lo(500), map: lo(65), hr: v => (v > 100 ? 'high' : v < 60 ? 'low' : null),
     ePrimeSep: v => (S.guideline === '2025' ? (v <= 6 ? 'low' : null) : (v < 7 ? 'low' : null)),
     ePrimeLat: v => (S.guideline === '2025' ? (v <= 7 ? 'low' : null) : (v < 10 ? 'low' : null))
@@ -160,11 +173,13 @@
   const refs = []; // {it, el, update(full, ctx)}
   const secs = []; // {sec, card, badge, chip}
 
-  function row(label, ctrl, full, hint) {
+  function row(label, ctrl, full, hint, img, caption) {
     const lab = label ? el('div', { cls: 'lab' }, [label]) : null;
     const r = el('div', { cls: 'row' + (full || !label ? ' full' : '') }, [lab, ctrl]);
     if (hint) {
-      const h = el('div', { cls: 'rowHint', text: hint }); h.hidden = true;
+      const h = el('div', { cls: 'rowHint' }, [el('div', { text: hint }), img ? el('figure', { cls: 'hintFig' }, [
+        el('img', { src: img, alt: caption || '', loading: 'lazy' }), caption ? el('figcaption', { text: caption }) : null]) : null]);
+      h.hidden = true;
       const b = el('button', { type: 'button', cls: 'info', 'aria-label': 'Info', title: 'Show guidance', text: 'i' });
       b.addEventListener('click', () => { h.hidden = !h.hidden; });
       if (lab) lab.appendChild(b); else r.insertBefore(el('div', { cls: 'lab' }, [b]), r.firstChild);
@@ -228,7 +243,7 @@
         });
         const label = f.label.replace(/\s*\(blank = [^)]*\)/, '');
         const blankNote = (f.label.match(/\(blank = ([^)]*)\)/) || [])[1];
-        const r = row(label, el('div', { cls: 'numWrap' }, [box, tag, flag]), false, it.hint);
+        const r = row(label, el('div', { cls: 'numWrap' }, [box, tag, flag]), false, it.hint, it.img, it.caption);
         if (blankNote) inp.title = 'Leave blank to use ' + blankNote;
         return { el: r, keys: [it.k], update(full, ctx) {
           if (full || document.activeElement !== inp) inp.value = S.v[it.k] == null ? '' : String(S.v[it.k]);
@@ -322,7 +337,7 @@
       }
       case 'calc': {
         const p = el('div');
-        const r = row(null, p, true);
+        const r = row(it.label || null, p, true, it.hint);
         return { el: r, update(full, ctx) {
           const c = calcOut(it.k, ctx);
           p.innerHTML = '';
@@ -359,7 +374,7 @@
       { l: 'sPAP', v: fx(d.spap, 0), u: 'mmHg', abn: d.spap != null && d.spap > 40, n: d.trGrad != null && d.spap == null ? 'needs RAP' : '' }
     ];
     if (k === 'as') return [
-      { l: 'DI', v: fx(d.avDI, 2), abn: d.avDI != null && d.avDI <= 0.5, n: d.avDIcalc ? 'LVOT / AV VTI' : d.avDI == null && d.avVTI != null && !d.lvotVTI ? 'enter LVOT VTI' : '' }
+      { l: 'DI', v: fx(d.avDI, 2), abn: d.avDI != null && d.avDI <= 0.5, n: d.avDIcalc === 'vti' ? 'LVOT / AV VTI' : d.avDIcalc === 'vel' ? 'LVOT / AV peak velocity' : d.avDI != null ? 'entered' : 'needs VTIs or peak velocities' }
     ];
     if (k === 'mr') return [
       { l: 'VTI MV / LVOT', v: fx(d.mrRatio, 2), abn: d.mrRatio != null && d.mrRatio > 1.4, n: d.mvVTI != null && !d.lvotVTI ? 'enter LVOT VTI' : '> 1.4 severe MR' }
@@ -368,6 +383,11 @@
       { l: 'IVC max', v: fx(d.ivcMax, 1), u: 'cm', abn: d.ivcMax > 2.1 },
       { l: 'IVC collapse', v: fx(d.ivcCI, 0), u: '%', abn: d.ivcCI != null && d.ivcCI < 50 },
       { l: 'LVOT VTI', v: fx(d.lvotVTI, 1), u: 'cm', abn: d.lvotVTI != null && d.lvotVTI < 18 }
+    ];
+    if (k === 'pap') return [
+      { l: 'mPAP', v: fx(d.mpap, 0), u: 'mmHg', abn: d.mpap != null && d.mpap > 20, n: d.mpapPR != null ? 'PR peak + RAP' : d.mpapS != null ? '0.61 x sPAP + 2' : 'needs PR + RAP or sPAP' },
+      { l: 'dPAP', v: fx(d.dpap, 0), u: 'mmHg', n: d.dpapPR != null ? 'PR end-diastolic + RAP' : d.dpapCalc != null ? '(3 mPAP - sPAP) / 2' : 'needs PR EDV + RAP or sPAP' },
+      { l: 'sPAP', v: fx(d.spap, 0), u: 'mmHg', abn: d.spap != null && d.spap > 40, n: d.spap == null ? 'TR section' : 'TR' }
     ];
     if (k === 'rapSec') {
       const p = [];
@@ -391,6 +411,7 @@
     if (sec.items.some(it => (it.t === 'sel' || it.t === 'gradeSel') && S.sel[it.k])) return true;
     if (sec.id === 'peri') return S.effusion === 'Present' || !!S.epiFat;
     if (sec.id === 'av') return !!(S.avBio || S.avMech);
+    if (sec.id === 'aoroot') return !!(S.aoRootDil || S.aoRootNl);
     if (sec.id === 'sum') return !!((S.summary || '').trim() || (S.extra || '').trim());
     return false;
   }
@@ -404,7 +425,7 @@
         add(S.effusion === 'Present' && S.tamponade === 'Yes' ? 'tamponade' : '', true); add(S.epiFat ? 'epicardial fat' : ''); break;
       case 'lv': add(short(S.lvFunction)); add(d.co != null ? `CO ${fx(d.co, 1)}` : ''); add(d.lvotVTI != null ? `VTI ${fx(d.lvotVTI, 1)}` : '', d.lvotVTI < 18); break;
       case 'dia': { const g = S.sel.grade || a.grade; add(g ? short(g) : (d.mvE != null ? 'Grade: needs data' : '')); add(d.mvEA != null ? `E/A ${fx(d.mvEA, 2)}` : ''); break; }
-      case 'rv': add(S.rvFunction ? 'Function ' + S.rvFunction : ''); add(d.tapse != null ? `TAPSE ${fx(d.tapse, 0)}` : '', d.tapse < 17); break;
+      case 'rv': add(S.rvFunction ? 'Function ' + S.rvFunction : ''); add(S.rvDil && S.rvDil !== 'None' ? S.rvDil + ' dilation' : '', true); add(d.tapse != null ? `TAPSE ${fx(d.tapse, 0)}` : '', d.tapse < 17); break;
       case 'ivc': add(d.ivcMax != null ? `IVC ${fx(d.ivcMax, 1)} cm` : ''); add(d.rap != null ? `RAP ${d.rap}` : '', d.rap >= 15); break;
       case 'lung': add(S.blines && S.blines !== 'None' ? 'B-lines ' + S.blines.toLowerCase() : 'No B-lines', S.blines && S.blines !== 'None');
         add(S.sliding && S.sliding !== 'Present bilaterally' ? 'Sliding ' + S.sliding.toLowerCase() : '', true);
@@ -412,8 +433,11 @@
       case 'mv': add(S.mr && S.mr !== 'Not evaluated' ? S.mr : ''); add(S.ms === 'MS present' ? 'MS' : '', true); add(S.mac ? 'MAC' : ''); break;
       case 'av': add(S.avBio ? 'Bioprosthetic' : S.avMech ? 'Mechanical' : ''); add(S.ar && S.ar !== 'Not evaluated' ? S.ar : '');
         add(S.as === 'AS present' ? (pickSel(ctx, 'asCat') || 'AS') : '', true); break;
+      case 'aoroot': add(d.aoRoot != null ? `${fx(d.aoRoot, 1)} cm` : '', d.aoRoot > 4.0);
+        add(d.aoRoot != null ? (d.aoRoot > 4.0 ? 'dilated' : '') : S.aoRootDil ? 'Dilated (visual)' : S.aoRootNl ? 'Not dilated (visual)' : '', S.aoRootDil || d.aoRoot > 4.0); break;
       case 'tv': add(S.tr && S.tr !== 'Not evaluated' ? S.tr : ''); add(d.spap != null ? `sPAP ${fx(d.spap, 0)}` : '', d.spap > 40); break;
-      case 'pv': add(S.pr && S.pr !== 'Not evaluated' ? S.pr : ''); add(d.rvotVTI != null ? `VTI ${fx(d.rvotVTI, 1)}` : ''); break;
+      case 'pv': add(S.pr && S.pr !== 'Not evaluated' ? S.pr : ''); add(d.rvotVTI != null ? `VTI ${fx(d.rvotVTI, 1)}` : '');
+        add(d.mpap != null ? `mPAP ${fx(d.mpap, 0)}` : '', d.mpap > 20); add(d.dpap != null ? `dPAP ${fx(d.dpap, 0)}` : ''); break;
       case 'atria': add(S.la === 'LA dilated' ? 'LA dilated' : ''); add(S.ra === 'RA dilated' ? 'RA dilated' : ''); break;
       case 'sum': add((S.summary || '').trim() ? 'custom lines' : ''); break;
     }
