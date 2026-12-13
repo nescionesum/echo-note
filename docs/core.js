@@ -210,7 +210,7 @@
   // ---------- option lists (text matches the Epic template) ----------
   const OPT = {
     quality: ['GOOD', 'POOR'],
-    difficult: ['Obesity', 'Lung Interference'],
+    difficult: ['Obesity', 'Lung Interference', 'RV pacer wire obfuscation'],
     views: ['Apical', 'PS', 'SX', 'IVC'],
     sex: ['Female', 'Male'],
     pleuralSize: ['None', 'Small', 'Moderate', 'Large'],
