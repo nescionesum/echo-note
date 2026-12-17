@@ -37,7 +37,7 @@
     ] },
     { id: 'peri', title: 'Pericardium', short: 'Peri', items: [
       { t: 'radio', k: 'effusion', opts: O.effusion, label: 'Effusion' },
-      { t: 'chk', k: 'physioEff', label: 'Physiologic pericardial fluid (trace, anechoic)', when: s => s.effusion !== 'Present' },
+      { t: 'chk', k: 'physioEff', label: 'Physiologic pericardial fluid (trivial, anechoic)', when: s => s.effusion !== 'Present' },
       { t: 'chk', k: 'epiFat', label: 'Epicardial fat present' },
       { t: 'ssel', k: 'effSize', opts: O.effSize, label: 'Size', when: s => s.effusion === 'Present' },
       { t: 'ssel', k: 'effQuality', opts: O.effQuality, label: 'Quality', when: s => s.effusion === 'Present' },
