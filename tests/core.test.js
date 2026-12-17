@@ -167,6 +167,14 @@ assert.ok(/no obvious pericardial effusion\.\n\s+Epicardial fat present\./.test(
 assert.ok(!/Epicardial fat/.test(C.buildNote(C.newStudy())));
 console.log('epicardial fat test passed');
 
+// Physiologic pericardial fluid
+const pf = C.newStudy(); pf.physioEff = true;
+assert.ok(/Trace anechoic pericardial fluid, consistent with physiologic effusion\. No pathologic pericardial effusion\./.test(C.buildNote(pf)));
+assert.ok(!/no obvious pericardial effusion/.test(C.buildNote(pf)));
+pf.effusion = 'Present';
+assert.ok(!/physiologic effusion/.test(C.buildNote(pf)));
+console.log('physiologic pericardial fluid test passed');
+
 // PA pressures: PR-based and sPAP-based
 const pa = C.newStudy(); pa.sel.ivcCat = C.OPT.ivcCat[1]; // RAP 3
 Object.assign(pa.v, { prVmax: 2.16, prEDV: 1.2, trVmax: 3.0 });

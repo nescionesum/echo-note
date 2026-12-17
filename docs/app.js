@@ -37,6 +37,7 @@
     ] },
     { id: 'peri', title: 'Pericardium', short: 'Peri', items: [
       { t: 'radio', k: 'effusion', opts: O.effusion, label: 'Effusion' },
+      { t: 'chk', k: 'physioEff', label: 'Physiologic pericardial fluid (trace, anechoic)', when: s => s.effusion !== 'Present' },
       { t: 'chk', k: 'epiFat', label: 'Epicardial fat present' },
       { t: 'ssel', k: 'effSize', opts: O.effSize, label: 'Size', when: s => s.effusion === 'Present' },
       { t: 'ssel', k: 'effQuality', opts: O.effQuality, label: 'Quality', when: s => s.effusion === 'Present' },
@@ -322,7 +323,8 @@
       case 'chk': {
         const i = el('input', { type: 'checkbox' });
         i.addEventListener('change', () => { S[it.k] = i.checked; if (i.checked && it.excl) S[it.excl] = false; changed(!!it.excl); });
-        return { el: row(null, chipChk(it.label, i), true, it.hint), update() { i.checked = !!S[it.k]; } };
+        const r = row(null, chipChk(it.label, i), true, it.hint);
+        return { el: r, update() { i.checked = !!S[it.k]; r.classList.toggle('hide', !!(it.when && !it.when(S))); } };
       }
       case 'txt': case 'area': {
         const i = el(it.t === 'area' ? 'textarea' : 'input', it.t === 'area' ? { rows: '3' } : { type: 'text' });
@@ -426,7 +428,7 @@
     switch (id) {
       case 'study': add(disp(S.quality || '')); add((S.views || []).length ? (S.views || []).length + ' views' : ''); add(S.resident ? 'with resident' : ''); break;
       case 'peri': add(S.effusion === 'Present' ? 'Effusion' + (S.effSize ? ', ' + short(S.effSize) : '') : 'No effusion', S.effusion === 'Present');
-        add(S.effusion === 'Present' && S.tamponade === 'Yes' ? 'tamponade' : '', true); add(S.epiFat ? 'epicardial fat' : ''); break;
+        add(S.effusion === 'Present' && S.tamponade === 'Yes' ? 'tamponade' : '', true); add(S.epiFat ? 'epicardial fat' : ''); add(S.effusion !== 'Present' && S.physioEff ? 'physiologic fluid' : ''); break;
       case 'lv': add(short(S.lvFunction)); add(d.co != null ? `CO ${fx(d.co, 1)}` : ''); add(d.lvotVTI != null ? `VTI ${fx(d.lvotVTI, 1)}` : '', d.lvotVTI < 18); break;
       case 'dia': { const g = S.sel.grade || a.grade; add(g ? short(g) : (d.mvE != null ? 'Grade: needs data' : '')); add(d.mvEA != null ? `E/A ${fx(d.mvEA, 2)}` : ''); break; }
       case 'rv': add(S.rvFunction ? 'Function ' + S.rvFunction : ''); add(S.rvDil && S.rvDil !== 'None' ? S.rvDil + ' dilation' : '', true); add(d.tapse != null ? `TAPSE ${fx(d.tapse, 0)}` : '', d.tapse < 17); break;
