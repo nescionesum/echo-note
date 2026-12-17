@@ -570,7 +570,7 @@
       const yes = s.tamponade === 'Yes';
       o.push(I2 + 'Suggestive of tamponade: ' + (yes ? 'Yes' : 'No') + (tf ? (yes ? ` (${tf})` : `. Isolated findings: ${tf}`) : ''));
       push(ta, I2 + 'Findings against tamponade: ' + ta);
-    } else o.push(I + (s.physioEff ? 'Trace anechoic pericardial fluid, consistent with physiologic effusion. No pathologic pericardial effusion.' : 'There was no obvious pericardial effusion.'));
+    } else o.push(I + (s.physioEff ? 'Trivial anechoic pericardial fluid, within physiologic limits.' : 'There was no obvious pericardial effusion.'));
     push(s.epiFat, I + 'Epicardial fat present.');
 
     // LV
