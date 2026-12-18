@@ -457,7 +457,7 @@
 
   // ---------- state changes ----------
   const noteBox = $('note'), preview = $('notePreview');
-  let prevLines = null;
+  let prevLines = null, previewStale = false;
   function changed(full) {
     save(LS_STUDY, S);
     if (UI.status.kind !== 'unsaved') setStatus('unsaved');
@@ -475,14 +475,15 @@
       x.chip.classList.toggle('has', secHasData(x.sec));
     }
     if (secs.all) secs.all.textContent = secs.some(x => !x.card.classList.contains('open')) ? 'Expand all' : 'Collapse all';
-    noteBox.value = C.buildNote(S);
-    renderPreview();
+    noteBox.value = C.buildNote(S, ctx);
+    if (preview.offsetParent) renderPreview(); else previewStale = true; // skip redraw while hidden
     $('guideline').value = S.guideline || '2016';
   }
   $('guideline').addEventListener('change', e => { S.guideline = e.target.value; delete S.sel.grade; changed(true); });
 
   // ---------- note preview ----------
   function renderPreview() {
+    previewStale = false;
     const lines = noteBox.value.split('\n');
     const old = prevLines && prevLines.length > 1 ? new Set(prevLines) : null;
     preview.innerHTML = '';
@@ -506,10 +507,11 @@
     UI.noteMode = m; saveUI();
     document.querySelectorAll('#noteMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
     preview.hidden = m !== 'preview'; noteBox.hidden = m === 'preview';
-    if (m === 'preview' && noteBox.value) renderPreview();
+    if (m === 'preview' && noteBox.value) { if (preview.offsetParent) renderPreview(); else previewStale = true; }
   }
   document.querySelectorAll('#noteMode button').forEach(b => b.addEventListener('click', () => setNoteMode(b.dataset.mode)));
   noteBox.addEventListener('input', () => { prevLines = null; });
+  window.addEventListener('resize', () => { if (previewStale && preview.offsetParent) renderPreview(); });
 
   // ---------- tabs (narrow screens) ----------
   function setTab(t) {
@@ -517,6 +519,7 @@
     document.body.classList.toggle('tab-form', t === 'form'); document.body.classList.toggle('tab-note', t === 'note');
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     window.scrollTo(0, 0);
+    if (previewStale && preview.offsetParent) renderPreview();
   }
   document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
 

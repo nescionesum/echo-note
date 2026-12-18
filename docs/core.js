@@ -540,8 +540,8 @@
     return (arr || []).map(x => x.replace(/\s*\(.*$/, '')).map(x => /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x).join(', ');
   }
 
-  function buildNote(s) {
-    const d = compute(s); const a = autos(s, d); const P = k => pick(s, a, k);
+  function buildNote(s, pre) {
+    const d = pre ? pre.d : compute(s); const a = pre ? pre.a : autos(s, d); const P = k => pick(s, a, k);
     const o = []; const I = '    '; const I2 = '        ';
     const val = (k, dp) => (d[k] == null ? null : fmt(d[k], dp != null ? dp : (FIELDS[k] ? FIELDS[k].dp : 1)));
     const push = (cond, text) => { if (cond) o.push(text); };

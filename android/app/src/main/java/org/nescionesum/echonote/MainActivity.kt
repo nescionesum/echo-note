@@ -38,6 +38,7 @@ import java.io.File
 import java.io.IOException
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.util.concurrent.Executors
 import kotlin.math.atan2
 
 private const val IDLE = "idle"
@@ -46,6 +47,8 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var web: WebView
     private var pendingPath: String? = null
+    // Image decoding runs here so large photos do not block the UI thread.
+    private val decoder = Executors.newSingleThreadExecutor()
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     private val takePicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -177,6 +180,11 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    override fun onDestroy() {
+        decoder.shutdown()
+        super.onDestroy()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pendingPath?.let { outState.putString("pendingPath", it) }
@@ -198,29 +206,34 @@ class MainActivity : ComponentActivity() {
         if (uris.isEmpty()) { crumb(IDLE); done(); return }
         val uri = uris.first()
         crumb("decoding image")
-        val image = try {
-            loadImage(uri)
-        } catch (e: Throwable) {
-            js("EchoBridge.onError(${JSONObject.quote("Image failed: " + (e.message ?: e.javaClass.simpleName))})")
-            runOcr(uris.drop(1), done)
-            return
+        decoder.execute {
+            val decoded = try {
+                loadImage(uri)
+            } catch (e: Throwable) {
+                js("EchoBridge.onError(${JSONObject.quote("Image failed: " + (e.message ?: e.javaClass.simpleName))})")
+                runOnUiThread { runOcr(uris.drop(1), done) }
+                return@execute
+            }
+            runOnUiThread {
+                crumb("running OCR (ML Kit)")
+                recognizer.process(decoded.first)
+                    .addOnSuccessListener { text ->
+                        js("EchoBridge.onOcr(${toJson(text)})")
+                    }
+                    .addOnFailureListener { e ->
+                        js("EchoBridge.onError(${JSONObject.quote(e.message ?: "OCR failed")})")
+                    }
+                    .addOnCompleteListener {
+                        decoded.second.recycle()
+                        crumb(IDLE)
+                        runOcr(uris.drop(1), done)
+                    }
+            }
         }
-        crumb("running OCR (ML Kit)")
-        recognizer.process(image)
-            .addOnSuccessListener { text ->
-                js("EchoBridge.onOcr(${toJson(text)})")
-            }
-            .addOnFailureListener { e ->
-                js("EchoBridge.onError(${JSONObject.quote(e.message ?: "OCR failed")})")
-            }
-            .addOnCompleteListener {
-                crumb(IDLE)
-                runOcr(uris.drop(1), done)
-            }
     }
 
     /** Decode at most ~2000 px on the long side and apply EXIF rotation, to keep memory low. */
-    private fun loadImage(uri: Uri): InputImage {
+    private fun loadImage(uri: Uri): Pair<InputImage, Bitmap> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         // decodeStream returns null when inJustDecodeBounds is set, so check the stream, not the result.
         val stream = contentResolver.openInputStream(uri) ?: throw IOException("cannot open image")
@@ -242,7 +255,7 @@ class MainActivity : ComponentActivity() {
                 }
             } ?: 0
         } catch (_: Throwable) { 0 }
-        return InputImage.fromBitmap(bmp, rotation)
+        return InputImage.fromBitmap(bmp, rotation) to bmp
     }
 
     private fun toJson(text: Text): String {
