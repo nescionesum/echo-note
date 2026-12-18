@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Decode at most ~2000 px on the long side and apply EXIF rotation, to keep memory low. */
+    /** Halve the photo (power-of-2 steps) only while the result stays >= 3000 px on the long side, then apply EXIF rotation. */
     private fun loadImage(uri: Uri): Pair<InputImage, Bitmap> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         // decodeStream returns null when inJustDecodeBounds is set, so check the stream, not the result.
@@ -241,7 +241,7 @@ class MainActivity : ComponentActivity() {
         val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
         if (maxDim <= 0) throw IOException("not an image")
         var sample = 1
-        while (maxDim / (sample * 2) >= 2000) sample *= 2
+        while (maxDim / (sample * 2) >= 3000) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
         val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
             ?: throw IOException("cannot decode image")
